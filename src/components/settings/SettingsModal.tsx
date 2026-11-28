@@ -370,14 +370,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
-          {/* PWA Install Tip for iPhone */}
-          <section className="p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-start gap-3">
-            <Smartphone className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-            <div className="text-xs text-emerald-900 space-y-0.5">
-              <p className="font-extrabold">Cài Stupid English lên iPhone (PWA)</p>
-              <p className="text-emerald-800/90 leading-relaxed">
-                Mở web bằng <strong>Safari</strong> → bấm nút <strong>Chia sẻ (Share)</strong> ở cạnh dưới → chọn <strong>"Thêm vào Màn hình chính"</strong> để có icon con ngáo ngơ full màn hình siêu mượt!
-              </p>
+          {/* PWA Install Tip for iPhone & Android */}
+          <section className="p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-200 space-y-2.5">
+            <div className="flex items-center gap-2 text-emerald-900">
+              <Smartphone className="w-5 h-5 text-emerald-600 shrink-0" />
+              <p className="text-xs font-extrabold">Cài Stupid English thành App trên điện thoại (PWA)</p>
+            </div>
+            <div className="space-y-2 text-xs text-emerald-900/90 leading-relaxed">
+              <div className="bg-white/80 rounded-xl p-2.5 border border-emerald-100">
+                <p className="font-extrabold text-emerald-800">🍎 Trên iPhone / iPad (Safari):</p>
+                <p className="mt-0.5">
+                  Mở web bằng trình duyệt <strong>Safari</strong> → bấm biểu tượng <strong>Chia sẻ</strong> (ô vuông có mũi tên trỏ lên ở dưới) → chọn <strong>"Thêm vào Màn hình chính"</strong> → bấm <strong>Thêm</strong>.
+                </p>
+              </div>
+              <div className="bg-white/80 rounded-xl p-2.5 border border-emerald-100">
+                <p className="font-extrabold text-emerald-800">🤖 Trên Android (Chrome):</p>
+                <p className="mt-0.5">
+                  Mở web bằng trình duyệt <strong>Chrome</strong> → bấm dấu <strong>⋮</strong> ở góc trên bên phải → chọn <strong>"Cài đặt ứng dụng"</strong> hoặc <strong>"Thêm vào màn hình chính"</strong> → bấm <strong>Cài đặt</strong>.
+                </p>
+              </div>
             </div>
           </section>
 
