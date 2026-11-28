@@ -27,7 +27,7 @@ export function getOffsetDateKey(daysOffset: number): string {
 
 const DEFAULT_SETTINGS: UserSettings = {
   apiKey: '',
-  model: 'gemini-2.0-flash',
+  model: 'gemini-3.8-flash',
   level: 'B1',
   dailyGoalXP: 50,
   ttsRate: 1,
@@ -47,8 +47,21 @@ const DEFAULT_STATS: UserStats = {
   quizzesCompleted: 0,
 };
 
+const RETIRED_MODELS = new Set([
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
+]);
+
 export function useAppState() {
-  const [settings, setSettings] = useLocalStorage<UserSettings>('lingospark_settings_v1', DEFAULT_SETTINGS);
+  const [rawSettings, setSettings] = useLocalStorage<UserSettings>('lingospark_settings_v1', DEFAULT_SETTINGS);
+  const settings = useMemo<UserSettings>(() => {
+    if (RETIRED_MODELS.has(rawSettings.model)) {
+      return { ...rawSettings, model: DEFAULT_SETTINGS.model };
+    }
+    return rawSettings;
+  }, [rawSettings]);
   const [rawStats, setRawStats] = useLocalStorage<UserStats>('lingospark_stats_v1', DEFAULT_STATS);
   const [vocab, setVocab] = useLocalStorage<VocabCard[]>('lingospark_vocab_v1', STARTER_VOCAB);
   const [writingHistory, setWritingHistory] = useLocalStorage<WritingEvaluation[]>('lingospark_writing_v1', []);

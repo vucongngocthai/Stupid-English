@@ -15,7 +15,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { AVAILABLE_MODELS, CEFR_LEVELS } from '../../constants/learning';
+import { AVAILABLE_MODELS, CEFR_LEVELS, type ModelOption } from '../../constants/learning';
 import { testApiConnection } from '../../services/gemini';
 import type { CEFRLevel, UserSettings } from '../../types';
 import { Button3D } from '../common/Button3D';
@@ -46,19 +46,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [apiKey, setApiKey] = useState(settings.apiKey);
   const [model, setModel] = useState(settings.model);
-  const [customModelMode, setCustomModelMode] = useState(
-    !AVAILABLE_MODELS.some((m) => m.id === settings.model),
-  );
+  const [discoveredModels, setDiscoveredModels] = useState<ModelOption[]>([]);
+  const [customModelMode, setCustomModelMode] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
+  const modelChoices = React.useMemo(() => {
+    const map = new Map<string, ModelOption>();
+    for (const m of discoveredModels) map.set(m.id, m);
+    for (const m of AVAILABLE_MODELS) {
+      if (!map.has(m.id)) map.set(m.id, m);
+    }
+    if (model && !map.has(model)) {
+      map.set(model, { id: model, label: model, description: 'Model hiện tại' });
+    }
+    return Array.from(map.values());
+  }, [discoveredModels, model]);
+
   useEffect(() => {
     if (isOpen) {
       setApiKey(settings.apiKey);
       setModel(settings.model);
-      setCustomModelMode(!AVAILABLE_MODELS.some((m) => m.id === settings.model));
+      setCustomModelMode(false);
       setTestResult(null);
       setConfirmReset(false);
     }
@@ -69,15 +80,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleTest = async () => {
     setTesting(true);
     setTestResult(null);
-    const res = await testApiConnection(apiKey.trim(), model.trim() || 'gemini-2.5-flash');
+    const res = await testApiConnection(apiKey.trim(), model.trim() || 'gemini-3.8-flash');
     setTesting(false);
     setTestResult(res);
+    if (res.discoveredModels?.length) {
+      setDiscoveredModels(res.discoveredModels);
+    }
+    if (res.ok && res.fallbackModel) {
+      setModel(res.fallbackModel);
+    }
   };
 
   const handleSaveApi = () => {
     onUpdateSettings({
       apiKey: apiKey.trim(),
-      model: model.trim() || 'gemini-2.5-flash',
+      model: model.trim() || 'gemini-3.8-flash',
       onboardingDone: true,
     });
     setTestResult({ ok: true, message: 'Đã lưu cấu hình Gemini API thành công!' });
@@ -125,7 +142,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
             <span className="text-[10px] font-extrabold bg-white px-2 py-1 rounded-xl text-emerald-800 border border-emerald-200 shrink-0">
-              v1.0 PWA
+              v1.2 PWA
             </span>
           </section>
 
@@ -187,8 +204,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-bold"
                 />
               ) : (
-                <div className="grid grid-cols-1 gap-2">
-                  {AVAILABLE_MODELS.map((m) => {
+                <div className="grid grid-cols-1 gap-2 max-h-56 overflow-y-auto pr-0.5">
+                  {modelChoices.map((m) => {
                     const selected = model === m.id;
                     return (
                       <button

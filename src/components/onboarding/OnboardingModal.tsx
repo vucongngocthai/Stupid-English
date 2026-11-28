@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import { AVAILABLE_MODELS, CEFR_LEVELS } from '../../constants/learning';
+import { AVAILABLE_MODELS, CEFR_LEVELS, type ModelOption } from '../../constants/learning';
 import { testApiConnection } from '../../services/gemini';
 import type { CEFRLevel, UserSettings } from '../../types';
 import { Button3D } from '../common/Button3D';
@@ -32,7 +32,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 }) => {
   const [step, setStep] = useState<1 | 2>(1);
   const [apiKey, setApiKey] = useState(settings.apiKey);
-  const [model, setModel] = useState(settings.model || 'gemini-2.0-flash');
+  const [model, setModel] = useState(settings.model || 'gemini-3.8-flash');
+  const [discoveredModels, setDiscoveredModels] = useState<ModelOption[]>([]);
   const [selectedLevel, setSelectedLevel] = useState<CEFRLevel>(settings.level);
   const [showKey, setShowKey] = useState(false);
 
@@ -42,6 +43,18 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     message: string;
     fallbackModel?: string;
   } | null>(null);
+
+  const modelChoices = useMemo(() => {
+    const map = new Map<string, ModelOption>();
+    for (const m of discoveredModels) map.set(m.id, m);
+    for (const m of AVAILABLE_MODELS) {
+      if (!map.has(m.id)) map.set(m.id, m);
+    }
+    if (model && !map.has(model)) {
+      map.set(model, { id: model, label: model, description: 'Model hiện tại' });
+    }
+    return Array.from(map.values());
+  }, [discoveredModels, model]);
 
   if (!isOpen) return null;
 
@@ -55,6 +68,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     const res = await testApiConnection(apiKey.trim(), model);
     setTesting(false);
     setTestStatus(res);
+    if (res.discoveredModels?.length) {
+      setDiscoveredModels(res.discoveredModels);
+    }
     if (res.ok && res.fallbackModel) {
       setModel(res.fallbackModel);
     }
@@ -70,6 +86,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       const res = await testApiConnection(apiKey.trim(), model);
       setTesting(false);
       setTestStatus(res);
+      if (res.discoveredModels?.length) {
+        setDiscoveredModels(res.discoveredModels);
+      }
       if (res.ok && res.fallbackModel) {
         setModel(res.fallbackModel);
       }
@@ -95,7 +114,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           <div className="flex items-center justify-between">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold">
               <Sparkles className="w-3.5 h-3.5 fill-amber-300 text-amber-200" />
-              Bước {step}/2
+              Bước {step}/2 · v1.2
             </div>
             <span className="text-xs font-extrabold text-emerald-100 bg-black/15 px-2.5 py-0.5 rounded-full">
               crafted by vucongngocthai
@@ -162,7 +181,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                       <code className="px-1 py-0.5 rounded bg-sky-100 text-sky-900 font-mono text-[11px]">
                         AIza...
                       </code>
-                      ) và dán vào ô bên dưới.
+                      ) và dán vào ô bên dưới. Hệ thống sẽ tự tìm model đang mở cho key của bạn!
                     </span>
                   </li>
                 </ol>
@@ -198,9 +217,16 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
               {/* Model picker */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-extrabold text-slate-700">
-                  Model AI mặc định
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-extrabold text-slate-700">
+                    Model AI mặc định
+                  </label>
+                  {discoveredModels.length > 0 && (
+                    <span className="text-[11px] font-extrabold text-emerald-600">
+                      Đã tìm thấy {discoveredModels.length} model khả dụng
+                    </span>
+                  )}
+                </div>
                 <select
                   value={model}
                   onChange={(e) => {
@@ -209,7 +235,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   }}
                   className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-bold bg-white text-slate-700"
                 >
-                  {AVAILABLE_MODELS.map((m) => (
+                  {modelChoices.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.label}
                     </option>

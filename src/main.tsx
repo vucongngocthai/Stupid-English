@@ -4,8 +4,22 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import './index.css';
 
-// Register PWA Service Worker with silent auto-update
-registerSW({ immediate: true });
+// Register PWA Service Worker with auto-update & immediate refresh on new version
+const updateSW = registerSW({
+  immediate: true,
+  onNeedRefresh() {
+    void updateSW(true);
+  },
+});
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

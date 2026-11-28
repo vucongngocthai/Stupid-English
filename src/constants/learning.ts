@@ -1,32 +1,38 @@
 import type { CEFRLevel, SpeakingScenario, VocabCard, WritingMode } from '../types';
 
-export const AVAILABLE_MODELS = [
+export interface ModelOption {
+  id: string;
+  label: string;
+  description: string;
+}
+
+export const AVAILABLE_MODELS: ModelOption[] = [
   {
-    id: 'gemini-2.0-flash',
-    label: 'Gemini 2.0 Flash (Khuyên dùng · Ổn định nhất)',
-    description: 'Nhanh, thông minh, hỗ trợ chấm phát âm audio chuẩn xác 100%',
+    id: 'gemini-3.8-flash',
+    label: 'Gemini 3.8 Flash (Mặc định · Khuyên dùng)',
+    description: 'Nhanh, thông minh vượt trội, chấm phát âm audio chuẩn xác',
   },
   {
-    id: 'gemini-1.5-flash',
-    label: 'Gemini 1.5 Flash (Tương thích mọi tài khoản)',
-    description: 'Siêu ổn định trên mọi loại API Key miễn phí',
+    id: 'gemini-3.5-flash-lite',
+    label: 'Gemini 3.5 Flash-Lite (Tiết kiệm Quota)',
+    description: 'Siêu nhẹ, tốc độ tức thì, tối ưu lượt gọi miễn phí',
+  },
+  {
+    id: 'gemini-3-flash',
+    label: 'Gemini 3 Flash',
+    description: 'Ổn định, cân bằng tốc độ và độ chính xác',
+  },
+  {
+    id: 'gemini-4-hydrogen',
+    label: 'Gemini 4 Hydrogen',
+    description: 'Thế hệ mới, phản hồi nhanh cho hội thoại và bài tập',
   },
   {
     id: 'gemini-2.5-flash',
-    label: 'Gemini 2.5 Flash',
-    description: 'Model thế hệ 2.5 với khả năng suy luận hybrid',
+    label: 'Gemini 2.5 Flash (Bản cũ)',
+    description: 'Dành cho các API Key cũ vẫn hỗ trợ dòng 2.5',
   },
-  {
-    id: 'gemini-2.0-flash-lite',
-    label: 'Gemini 2.0 Flash-Lite',
-    description: 'Siêu nhẹ, tiết kiệm lượt gọi miễn phí tối đa',
-  },
-  {
-    id: 'gemini-1.5-pro',
-    label: 'Gemini 1.5 Pro',
-    description: 'Phân tích bài luận IELTS / C1–C2 chuyên sâu nhất',
-  },
-] as const;
+];
 
 export const CEFR_LEVELS: {
   code: CEFRLevel;

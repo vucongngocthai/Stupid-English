@@ -9,7 +9,7 @@
     "preview": "vite preview --host"
   },
   "dependencies": {
-    "@google/genai": "^1.0.0",
+    "@google/genai": "^3.6.1",
     "canvas-confetti": "^1.9.3",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",

@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { getLevelMeta } from '../constants/learning';
+import { getLevelMeta, type ModelOption } from '../constants/learning';
 import type {
   CEFRLevel,
   PlacementQuestion,
@@ -34,11 +34,19 @@ export function parseGeminiError(error: unknown): string {
     lower.includes('api_key_invalid') ||
     lower.includes('api key not valid') ||
     lower.includes('invalid api key') ||
+    lower.includes('api key expired') ||
     lower.includes('401') ||
-    lower.includes('unauthenticated') ||
-    (lower.includes('403') && lower.includes('key'))
+    lower.includes('unauthenticated')
   ) {
-    return 'API Key không hợp lệ hoặc đã bị thu hồi. Hãy kiểm tra lại key của bạn tại Google AI Studio.';
+    return 'API Key không hợp lệ hoặc đã hết hạn/bị thu hồi. Hãy tạo một API Key mới tại Google AI Studio và dán lại nhé.';
+  }
+
+  if (lower.includes('referer') || lower.includes('referrer') || lower.includes('api_key_http_referrer_blocked')) {
+    return 'API Key này đang bị giới hạn tên miền (HTTP Referrer) trong Google Cloud. Hãy vào Google AI Studio tạo key mới không khóa tên miền.';
+  }
+
+  if (lower.includes('403') || lower.includes('permission_denied')) {
+    return `API Key chưa được cấp quyền truy cập Gemini API (${raw.slice(0, 120)}). Hãy thử tạo API Key mới ở Project mới trong Google AI Studio.`;
   }
 
   if (
@@ -47,11 +55,11 @@ export function parseGeminiError(error: unknown): string {
     lower.includes('quota') ||
     lower.includes('rate limit')
   ) {
-    return 'API Key đã chạm giới hạn lượt gọi miễn phí (Lỗi 429). Vui lòng đợi khoảng 30–60 giây rồi thử lại, hoặc chuyển sang model "gemini-2.5-flash-lite" trong Cài đặt.';
+    return 'API Key đã chạm giới hạn lượt gọi miễn phí (Lỗi 429). Vui lòng đợi khoảng 30–60 giây rồi thử lại, hoặc chọn dòng Flash-Lite trong Cài đặt.';
   }
 
   if (lower.includes('404') || lower.includes('not_found') || lower.includes('is not found')) {
-    return 'Model AI này chưa được Google AI Studio kích hoạt cho API Key của bạn. Vui lòng chọn "Gemini 2.0 Flash" hoặc "Gemini 1.5 Flash" nhé!';
+    return 'Model AI này chưa được kích hoạt hoặc đã ngừng hỗ trợ trên API Key của bạn. Bấm "Kiểm tra kết nối" để tự động tìm model khả dụng nhé!';
   }
 
   if (
@@ -61,7 +69,7 @@ export function parseGeminiError(error: unknown): string {
     lower.includes('offline') ||
     lower.includes('load failed')
   ) {
-    return 'Không thể kết nối đến máy chủ Gemini. Hãy kiểm tra kết nối Wi-Fi / 4G của bạn.';
+    return 'Không thể kết nối đến máy chủ Gemini. Hãy kiểm tra lại mạng Wi-Fi / 4G hoặc tắt VPN/AdBlock nếu đang bật.';
   }
 
   if (lower.includes('safety') || lower.includes('blocked')) {
@@ -72,7 +80,7 @@ export function parseGeminiError(error: unknown): string {
     return 'AI trả về định dạng chưa chuẩn ở lượt này. Bạn bấm thử lại một lần nữa nhé!';
   }
 
-  return raw ? `Đã xảy ra lỗi từ Gemini: ${raw.slice(0, 180)}` : 'Đã xảy ra lỗi không xác định. Vui lòng thử lại.';
+  return raw ? `Đã xảy ra lỗi từ Gemini: ${raw.slice(0, 200)}` : 'Đã xảy ra lỗi không xác định. Vui lòng thử lại.';
 }
 
 function safeJsonParse<T>(text: string | undefined): T {
@@ -87,14 +95,103 @@ function safeJsonParse<T>(text: string | undefined): T {
   return JSON.parse(cleaned) as T;
 }
 
+interface GoogleModelListItem {
+  name: string;
+  displayName?: string;
+  description?: string;
+  supportedGenerationMethods?: string[];
+}
+
+function scoreDiscoveredModel(id: string): number {
+  const lower = id.toLowerCase();
+  // Penalize specialized non-general-chat models
+  if (
+    lower.includes('tts') ||
+    lower.includes('image') ||
+    lower.includes('live') ||
+    lower.includes('audio') ||
+    lower.includes('robotics') ||
+    lower.includes('computer-use') ||
+    lower.includes('customtools') ||
+    lower.includes('deep-research') ||
+    lower.includes('nano-banana')
+  ) {
+    return -100;
+  }
+
+  let score = 0;
+  if (lower.includes('flash')) score += 50;
+  if (lower.includes('hydrogen')) score += 45;
+  if (lower.includes('lite')) score -= 5; // Prefer standard flash over flash-lite slightly for quality
+  if (lower.includes('3.8')) score += 38;
+  else if (lower.includes('3.7')) score += 37;
+  else if (lower.includes('3.6')) score += 36;
+  else if (lower.includes('3.5')) score += 35;
+  else if (lower.includes('gemini-3')) score += 32;
+  else if (lower.includes('gemini-4')) score += 30;
+  else if (lower.includes('2.5')) score += 25;
+  else if (lower.includes('2.0')) score += 10;
+
+  if (lower.includes('exp') || lower.includes('preview')) score -= 3;
+  return score;
+}
+
 /**
- * 1. Validate user API Key + selected model
+ * Fetch the live list of generateContent-capable models directly from Google for this API Key
+ */
+export async function fetchLiveGeminiModels(apiKey: string): Promise<ModelOption[]> {
+  const trimmed = apiKey.trim();
+  if (!trimmed) {
+    throw new Error('Bạn chưa nhập Gemini API Key.');
+  }
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(trimmed)}&pageSize=100`;
+  const res = await fetch(url);
+  const data = (await res.json()) as {
+    models?: GoogleModelListItem[];
+    error?: { code?: number; message?: string; status?: string };
+  };
+
+  if (!res.ok || data.error) {
+    const errMsg = data.error?.message || `HTTP ${res.status}`;
+    const errStatus = data.error?.status || '';
+    throw new Error(`${res.status} ${errStatus}: ${errMsg}`);
+  }
+
+  const usable = (data.models ?? [])
+    .filter((m) => {
+      const methods = m.supportedGenerationMethods ?? [];
+      if (!methods.includes('generateContent')) return false;
+      const id = m.name.replace(/^models\//, '').toLowerCase();
+      if (!id.includes('gemini')) return false;
+      return scoreDiscoveredModel(id) > -50;
+    })
+    .map((m) => {
+      const id = m.name.replace(/^models\//, '');
+      return {
+        id,
+        label: m.displayName ? `${m.displayName} (${id})` : id,
+        description: m.description?.slice(0, 90) || 'Model khả dụng từ API Key của bạn',
+      };
+    });
+
+  usable.sort((a, b) => scoreDiscoveredModel(b.id) - scoreDiscoveredModel(a.id));
+  return usable;
+}
+
+/**
+ * 1. Validate user API Key + auto-discover live working model if selected model isn't available
  */
 export async function testApiConnection(
   apiKey: string,
   model: string,
-): Promise<{ ok: boolean; message: string; fallbackModel?: string }> {
-  const tryModel = async (targetModel: string) => {
+): Promise<{
+  ok: boolean;
+  message: string;
+  fallbackModel?: string;
+  discoveredModels?: ModelOption[];
+}> {
+  const tryGenerate = async (targetModel: string) => {
     const ai = createClient(apiKey);
     const response = await ai.models.generateContent({
       model: targetModel,
@@ -107,51 +204,65 @@ export async function testApiConnection(
     return Boolean(response.text);
   };
 
+  let discoveredModels: ModelOption[] = [];
   try {
-    const success = await tryModel(model);
-    if (success) {
-      return {
-        ok: true,
-        message: `Kết nối thành công với ${model}! Sẵn sàng học ngay.`,
-      };
-    }
+    discoveredModels = await fetchLiveGeminiModels(apiKey);
+  } catch (listErr) {
+    // If listing models fails with auth/network error, surface the real cause immediately
     return {
       ok: false,
-      message: 'API kết nối được nhưng không trả về nội dung. Vui lòng thử lại.',
-    };
-  } catch (err) {
-    const rawError = err instanceof Error ? err.message : String(err ?? '');
-    const is404 =
-      rawError.includes('404') ||
-      rawError.toLowerCase().includes('not_found') ||
-      rawError.toLowerCase().includes('is not found');
-
-    // Auto-detect fallback if current model is not found in user's Google AI Studio project
-    if (is404) {
-      const candidates = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.0-flash-lite'].filter(
-        (m) => m !== model,
-      );
-      for (const candidate of candidates) {
-        try {
-          const ok = await tryModel(candidate);
-          if (ok) {
-            return {
-              ok: true,
-              fallbackModel: candidate,
-              message: `Model ban đầu chưa mở cho key này — hệ thống đã tự động kết nối thành công với ${candidate}!`,
-            };
-          }
-        } catch {
-          // continue checking next fallback
-        }
-      }
-    }
-
-    return {
-      ok: false,
-      message: parseGeminiError(err),
+      message: parseGeminiError(listErr),
     };
   }
+
+  // Build priority list: requested model first (if valid), then top discovered models
+  const candidateIds: string[] = [];
+  const requestedIsAvailable =
+    discoveredModels.length === 0 || discoveredModels.some((m) => m.id === model);
+  if (requestedIsAvailable && model.trim()) {
+    candidateIds.push(model.trim());
+  }
+  for (const m of discoveredModels) {
+    if (!candidateIds.includes(m.id)) {
+      candidateIds.push(m.id);
+    }
+    if (candidateIds.length >= 6) break;
+  }
+
+  let lastErr: unknown = null;
+  for (const candidate of candidateIds) {
+    try {
+      const ok = await tryGenerate(candidate);
+      if (ok) {
+        const switched = candidate !== model.trim();
+        return {
+          ok: true,
+          fallbackModel: switched ? candidate : undefined,
+          discoveredModels,
+          message: switched
+            ? `Đã tự động chọn model khả dụng "${candidate}" và kết nối thành công! Sẵn sàng học ngay.`
+            : `Kết nối thành công với ${candidate}! Sẵn sàng học ngay.`,
+        };
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  if (lastErr) {
+    return {
+      ok: false,
+      discoveredModels,
+      message: parseGeminiError(lastErr),
+    };
+  }
+
+  return {
+    ok: false,
+    discoveredModels,
+    message:
+      'API Key hợp lệ nhưng chưa có model tạo văn bản nào đang bật cho dự án này. Hãy thử tạo lại Key mới tại Google AI Studio.',
+  };
 }
 
 /**
