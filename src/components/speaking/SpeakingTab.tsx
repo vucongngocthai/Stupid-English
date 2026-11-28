@@ -1,0 +1,756 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  AudioLines,
+  CheckCircle2,
+  Languages,
+  Loader2,
+  Mic,
+  Send,
+  Sparkles,
+  Square,
+  Turtle,
+  Volume2,
+  X,
+} from 'lucide-react';
+import { SPEAKING_SCENARIOS } from '../../constants/learning';
+import { useAudioRecorder } from '../../hooks/useAudioRecorder';
+import { useSpeechRecognition } from '../../hooks/useSpeechRecognition';
+import { useTextToSpeech } from '../../hooks/useTextToSpeech';
+import {
+  speakingTurnAudio,
+  speakingTurnText,
+  startSpeakingScenario,
+} from '../../services/gemini';
+import type { SpeakingMessage, SpeakingScenario, UserSettings, VocabCard } from '../../types';
+import { Button3D } from '../common/Button3D';
+import { SaveWordButton } from '../common/SaveWordButton';
+
+interface SpeakingTabProps {
+  settings: UserSettings;
+  initialScenarioId?: string | null;
+  onClearInitialScenario: () => void;
+  hasWord: (word: string) => boolean;
+  onSaveWord: (
+    word: string,
+    source: VocabCard['source'],
+    context?: string,
+  ) => Promise<{ ok: boolean; alreadyExists?: boolean; error?: string }>;
+  onAwardXP: (xp: number, message: string, celebrate?: boolean) => void;
+  onOpenSettings: () => void;
+}
+
+const SCENARIO_COLORS: Record<SpeakingScenario['color'], string> = {
+  amber: 'bg-amber-50 border-amber-200 hover:border-amber-400',
+  sky: 'bg-sky-50 border-sky-200 hover:border-sky-400',
+  violet: 'bg-violet-50 border-violet-200 hover:border-violet-400',
+  emerald: 'bg-emerald-50 border-emerald-200 hover:border-emerald-400',
+  rose: 'bg-rose-50 border-rose-200 hover:border-rose-400',
+};
+
+export const SpeakingTab: React.FC<SpeakingTabProps> = ({
+  settings,
+  initialScenarioId,
+  onClearInitialScenario,
+  hasWord,
+  onSaveWord,
+  onAwardXP,
+  onOpenSettings,
+}) => {
+  const [activeScenario, setActiveScenario] = useState<SpeakingScenario | null>(null);
+  const [customTopic, setCustomTopic] = useState('');
+  const [messages, setMessages] = useState<SpeakingMessage[]>([]);
+  const [textInput, setTextInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [shownTranslations, setShownTranslations] = useState<Record<string, boolean>>({});
+  const [latestHints, setLatestHints] = useState<string[]>([]);
+
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const tts = useTextToSpeech(settings.ttsRate);
+  const recorder = useAudioRecorder();
+  const stt = useSpeechRecognition();
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, loading]);
+
+  const startScenario = async (scenario: SpeakingScenario) => {
+    if (!settings.apiKey.trim()) {
+      setError('Bạn chưa nhập Gemini API Key. Hãy bấm "Cài đặt" để kết nối trước nhé!');
+      return;
+    }
+    setError(null);
+    recorder.clearError();
+    stt.clearError();
+    tts.stop();
+    setActiveScenario(scenario);
+    setMessages([]);
+    setLatestHints([]);
+    setLoading(true);
+
+    try {
+      const opening = await startSpeakingScenario(
+        settings.apiKey,
+        settings.model,
+        settings.level,
+        scenario,
+      );
+      const aiMsg: SpeakingMessage = {
+        id: `ai-${Date.now()}`,
+        sender: 'ai',
+        text: opening.aiReply,
+        translationVi: opening.aiReplyVi,
+        suggestedWords: opening.suggestedWords,
+        replyHints: opening.replyHints,
+        createdAt: Date.now(),
+      };
+      setMessages([aiMsg]);
+      setLatestHints(opening.replyHints ?? []);
+      if (settings.autoPlayTTS) {
+        tts.speak(aiMsg.text, aiMsg.id);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể bắt đầu tình huống.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (initialScenarioId) {
+      const found = SPEAKING_SCENARIOS.find((s) => s.id === initialScenarioId);
+      onClearInitialScenario();
+      if (found && settings.apiKey.trim()) {
+        void startScenario(found);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialScenarioId]);
+
+  const handleStartCustomTopic = (e: React.FormEvent) => {
+    e.preventDefault();
+    const topic = customTopic.trim();
+    if (!topic) return;
+    const customScenario: SpeakingScenario = {
+      id: `custom-${Date.now()}`,
+      titleVi: topic,
+      subtitleVi: 'Chủ đề nhập vai tự chọn',
+      emoji: '🎭',
+      roleAi: `a natural, engaging English speaking partner in the scenario: "${topic}"`,
+      contextEn: `Roleplay the custom situation requested by the learner: "${topic}". Stay naturally in character and encourage conversation.`,
+      color: 'emerald',
+    };
+    setCustomTopic('');
+    void startScenario(customScenario);
+  };
+
+  const handleSendText = async (overrideText?: string) => {
+    const content = (overrideText ?? textInput).trim();
+    if (!content || !activeScenario || loading) return;
+
+    setError(null);
+    setTextInput('');
+    tts.stop();
+
+    const userMsg: SpeakingMessage = {
+      id: `user-${Date.now()}`,
+      sender: 'user',
+      text: content,
+      createdAt: Date.now(),
+    };
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    setLoading(true);
+
+    try {
+      const res = await speakingTurnText(
+        settings.apiKey,
+        settings.model,
+        settings.level,
+        activeScenario,
+        messages,
+        content,
+      );
+
+      const aiMsg: SpeakingMessage = {
+        id: `ai-${Date.now()}`,
+        sender: 'ai',
+        text: res.aiReply,
+        translationVi: res.aiReplyVi,
+        naturalRewrite: res.naturalRewrite,
+        isAlreadyNatural: res.isAlreadyNatural,
+        explanationVi: res.explanationVi,
+        suggestedWords: res.suggestedWords,
+        replyHints: res.replyHints,
+        createdAt: Date.now(),
+      };
+
+      setMessages((prev) => [...prev, aiMsg]);
+      setLatestHints(res.replyHints ?? []);
+      onAwardXP(10, 'Luyện hội thoại AI');
+      if (settings.autoPlayTTS) {
+        tts.speak(aiMsg.text, aiMsg.id);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Lỗi khi gửi câu trả lời.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggleAudioRecording = async () => {
+    if (!activeScenario || loading) return;
+    setError(null);
+    stt.clearError();
+    tts.stop();
+
+    if (!recorder.isRecording) {
+      await recorder.startRecording();
+      return;
+    }
+
+    const audio = await recorder.stopRecording();
+    if (!audio) return;
+
+    setLoading(true);
+    try {
+      const res = await speakingTurnAudio(
+        settings.apiKey,
+        settings.model,
+        settings.level,
+        activeScenario,
+        messages,
+        audio.base64,
+        audio.mimeType,
+      );
+
+      const userMsg: SpeakingMessage = {
+        id: `user-audio-${Date.now()}`,
+        sender: 'user',
+        text: res.userTranscript,
+        isAudioTurn: true,
+        pronunciation: res.pronunciation,
+        createdAt: Date.now(),
+      };
+
+      const aiMsg: SpeakingMessage = {
+        id: `ai-${Date.now() + 1}`,
+        sender: 'ai',
+        text: res.aiReply,
+        translationVi: res.aiReplyVi,
+        naturalRewrite: res.naturalRewrite,
+        isAlreadyNatural: res.isAlreadyNatural,
+        explanationVi: res.explanationVi,
+        suggestedWords: res.suggestedWords,
+        replyHints: res.replyHints,
+        createdAt: Date.now() + 1,
+      };
+
+      setMessages((prev) => [...prev, userMsg, aiMsg]);
+      setLatestHints(res.replyHints ?? []);
+      const isGreatScore = res.pronunciation.score >= 80;
+      onAwardXP(isGreatScore ? 20 : 15, `Chấm phát âm ${res.pronunciation.score}/100`, isGreatScore);
+      if (settings.autoPlayTTS) {
+        tts.speak(aiMsg.text, aiMsg.id);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể phân tích bản ghi âm lúc này.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggleQuickSTT = () => {
+    if (loading || recorder.isRecording) return;
+    setError(null);
+    recorder.clearError();
+    tts.stop();
+
+    if (stt.isListening) {
+      stt.stopListening();
+      return;
+    }
+
+    stt.startListening((finalText) => {
+      if (finalText.trim()) {
+        void handleSendText(finalText.trim());
+      }
+    });
+  };
+
+  const toggleTranslation = (id: string) => {
+    setShownTranslations((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const activeError = error || recorder.error || stt.error;
+
+  // VIEW 1: Scenario Picker
+  if (!activeScenario) {
+    return (
+      <div className="space-y-4 pb-6">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-100 text-sky-700 text-xs font-extrabold">
+            <Mic className="w-3.5 h-3.5" />
+            Luyện nói thích ứng · Level {settings.level}
+          </div>
+          <h1 className="text-2xl font-black text-slate-800">Chọn tình huống nhập vai 🎙️</h1>
+          <p className="text-xs text-slate-500 font-medium leading-relaxed">
+            Ghi âm giọng nói để Gemini AI nghe trực tiếp, <strong>chấm điểm phát âm & ngữ điệu</strong>, và sửa cách diễn đạt tự nhiên hơn.
+          </p>
+        </div>
+
+        {activeError && (
+          <div className="p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-700 text-xs font-bold flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{activeError}</span>
+            </div>
+            {!settings.apiKey.trim() && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="underline font-extrabold shrink-0 cursor-pointer"
+              >
+                Cài đặt
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-3">
+          {SPEAKING_SCENARIOS.map((sc) => (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => void startScenario(sc)}
+              className={`w-full p-4 rounded-2xl border-2 border-b-4 text-left transition-all active:translate-y-0.5 flex items-center gap-3.5 cursor-pointer ${SCENARIO_COLORS[sc.color]}`}
+            >
+              <div className="w-12 h-12 rounded-2xl bg-white shadow-xs flex items-center justify-center text-2xl shrink-0">
+                {sc.emoji}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-extrabold text-slate-800 text-base leading-tight">
+                  {sc.titleVi}
+                </h3>
+                <p className="text-xs text-slate-600 font-medium mt-0.5">{sc.subtitleVi}</p>
+              </div>
+              <span className="text-xs font-extrabold text-slate-500 bg-white/80 px-2.5 py-1 rounded-xl shrink-0">
+                Bắt đầu
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* Custom Topic Input */}
+        <form onSubmit={handleStartCustomTopic} className="duo-card p-4 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-emerald-500" />
+            <h3 className="text-sm font-extrabold text-slate-800">Tự nhập chủ đề bất kỳ</h3>
+          </div>
+          <p className="text-xs text-slate-500">
+            Ví dụ: "Đặt phòng khách sạn ở London", "Thuyết trình dự án IT", "Khám bác sĩ"...
+          </p>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={customTopic}
+              onChange={(e) => setCustomTopic(e.target.value)}
+              placeholder="Nhập tình huống bạn muốn luyện..."
+              className="flex-1 px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold bg-slate-50 focus:bg-white"
+            />
+            <Button3D type="submit" variant="emerald" size="md" disabled={!customTopic.trim()}>
+              Vào vai
+            </Button3D>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  // VIEW 2: Active Roleplay Chat Room
+  return (
+    <div className="flex flex-col h-[calc(100dvh-136px)]">
+      {/* Compact Scenario Header */}
+      <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-slate-100 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              tts.stop();
+              recorder.cancelRecording();
+              stt.stopListening();
+              setActiveScenario(null);
+            }}
+            className="w-9 h-9 rounded-xl bg-white border-2 border-slate-200 hover:bg-slate-50 flex items-center justify-center text-slate-600 shrink-0 cursor-pointer"
+            aria-label="Quay lại chọn tình huống"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span>{activeScenario.emoji}</span>
+              <h2 className="font-extrabold text-slate-800 text-sm truncate">
+                {activeScenario.titleVi}
+              </h2>
+            </div>
+            <p className="text-[11px] font-bold text-slate-400">
+              AI gia sư · Level {settings.level}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void startScenario(activeScenario)}
+          disabled={loading}
+          className="text-xs font-extrabold text-sky-600 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl border border-sky-200 cursor-pointer shrink-0"
+        >
+          Làm mới
+        </button>
+      </div>
+
+      {/* Error Alert */}
+      {activeError && (
+        <div className="mt-2 p-3 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-700 text-xs font-bold flex items-start justify-between gap-2 shrink-0">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{activeError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              recorder.clearError();
+              stt.clearError();
+            }}
+            className="text-rose-400 hover:text-rose-600 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Message Stream */}
+      <div className="flex-1 overflow-y-auto py-3 space-y-4 pr-0.5">
+        {messages.map((msg) => {
+          const isAI = msg.sender === 'ai';
+          const isSpeakingNormal = tts.speakingId === msg.id;
+          const isSpeakingSlow = tts.speakingId === `${msg.id}-slow`;
+
+          return (
+            <div
+              key={msg.id}
+              className={`flex flex-col ${isAI ? 'items-start' : 'items-end'} space-y-2`}
+            >
+              {/* Main Chat Bubble */}
+              <div
+                className={`max-w-[90%] rounded-3xl px-4 py-3 text-sm leading-relaxed shadow-xs ${
+                  isAI
+                    ? 'bg-white border-2 border-slate-200 text-slate-800 rounded-tl-md'
+                    : 'bg-sky-500 text-white rounded-tr-md border-b-4 border-sky-600'
+                }`}
+              >
+                {msg.isAudioTurn && (
+                  <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide bg-white/20 px-2 py-0.5 rounded-full mb-1.5">
+                    <AudioLines className="w-3 h-3" />
+                    Ghi âm giọng nói
+                  </div>
+                )}
+                <p className="font-semibold">{msg.text}</p>
+
+                {/* Translation toggle for AI */}
+                {isAI && shownTranslations[msg.id] && msg.translationVi && (
+                  <p className="mt-2 pt-2 border-t border-slate-100 text-xs text-slate-500 font-medium italic">
+                    🇻🇳 {msg.translationVi}
+                  </p>
+                )}
+
+                {/* AI Audio & Translation controls */}
+                {isAI && (
+                  <div className="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => tts.speak(msg.text, msg.id, settings.ttsRate)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
+                        isSpeakingNormal
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                      }`}
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      {isSpeakingNormal ? 'Đang đọc...' : 'Nghe'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => tts.speak(msg.text, `${msg.id}-slow`, 0.72)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
+                        isSpeakingSlow
+                          ? 'bg-sky-500 text-white'
+                          : 'bg-sky-50 text-sky-700 hover:bg-sky-100'
+                      }`}
+                      title="Nghe chậm 0.72x"
+                    >
+                      <Turtle className="w-3.5 h-3.5" />
+                      Chậm
+                    </button>
+                    {msg.translationVi && (
+                      <button
+                        type="button"
+                        onClick={() => toggleTranslation(msg.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer ml-auto"
+                      >
+                        <Languages className="w-3.5 h-3.5" />
+                        {shownTranslations[msg.id] ? 'Ẩn dịch' : 'Dịch'}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Pronunciation Assessment Card (Multimodal Audio Turn) */}
+              {!isAI && msg.pronunciation && (
+                <div className="w-[92%] rounded-2xl bg-gradient-to-br from-emerald-50 to-sky-50 border-2 border-emerald-200 p-3.5 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-2.5 py-1 rounded-xl font-black text-sm ${
+                          msg.pronunciation.score >= 80
+                            ? 'bg-emerald-500 text-white'
+                            : msg.pronunciation.score >= 60
+                              ? 'bg-amber-400 text-amber-950'
+                              : 'bg-rose-500 text-white'
+                        }`}
+                      >
+                        {msg.pronunciation.score}/100
+                      </span>
+                      <div>
+                        <p className="font-extrabold text-slate-800">Đánh giá phát âm AI</p>
+                        <p className="text-[11px] text-slate-500 font-semibold">
+                          Ngữ điệu: {msg.pronunciation.intonationRating} · Độ mượt:{' '}
+                          {msg.pronunciation.fluencyRating}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-slate-700 font-medium leading-relaxed">
+                    {msg.pronunciation.commentVi}
+                  </p>
+
+                  {msg.pronunciation.mispronouncedWords?.length > 0 && (
+                    <div className="space-y-1.5 pt-1 border-t border-emerald-200/70">
+                      <p className="text-[11px] font-extrabold text-emerald-800">
+                        Từ cần chú ý phát âm rõ hơn:
+                      </p>
+                      {msg.pronunciation.mispronouncedWords.map((mw, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-start justify-between gap-2 bg-white/90 rounded-xl p-2 border border-emerald-100"
+                        >
+                          <div>
+                            <span className="font-extrabold text-slate-800">{mw.word}</span>{' '}
+                            <span className="text-sky-600 font-mono text-[11px]">{mw.ipa}</span>
+                            <p className="text-[11px] text-slate-600 mt-0.5">{mw.tipVi}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => tts.speak(mw.word, `mw-${msg.id}-${idx}`, 0.85)}
+                            className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 cursor-pointer hover:bg-sky-100"
+                            title="Nghe phát âm chuẩn"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Natural Expression Coaching Box beneath AI message */}
+              {isAI && msg.naturalRewrite && (
+                <div
+                  className={`w-[92%] rounded-2xl border-2 p-3 text-xs space-y-1.5 ${
+                    msg.isAlreadyNatural
+                      ? 'bg-emerald-50/80 border-emerald-200'
+                      : 'bg-amber-50/90 border-amber-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 font-extrabold ${
+                        msg.isAlreadyNatural ? 'text-emerald-700' : 'text-amber-800'
+                      }`}
+                    >
+                      {msg.isAlreadyNatural ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Diễn đạt rất tự nhiên!
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-3.5 h-3.5" /> Gợi ý diễn đạt tự nhiên hơn:
+                        </>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => tts.speak(msg.naturalRewrite!, `rw-${msg.id}`, 0.9)}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded-lg border border-slate-200 cursor-pointer"
+                    >
+                      <Volume2 className="w-3 h-3" /> Nghe mẫu
+                    </button>
+                  </div>
+                  <p className="font-bold text-slate-800 text-[13px]">"{msg.naturalRewrite}"</p>
+                  {msg.explanationVi && (
+                    <p className="text-slate-600 font-medium leading-relaxed">{msg.explanationVi}</p>
+                  )}
+                </div>
+              )}
+
+              {/* One-tap Save Vocabulary Chips */}
+              {isAI && msg.suggestedWords && msg.suggestedWords.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 max-w-[92%]">
+                  {msg.suggestedWords.map((word) => (
+                    <SaveWordButton
+                      key={word}
+                      word={word}
+                      source="speaking"
+                      contextSentence={msg.naturalRewrite || msg.text}
+                      isSaved={hasWord(word)}
+                      onSave={onSaveWord}
+                      onError={(errMsg) => setError(errMsg)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {loading && (
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-500 bg-white border-2 border-slate-200 px-4 py-3 rounded-2xl w-fit">
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-500" />
+            <span>Gemini đang lắng nghe và phân tích...</span>
+          </div>
+        )}
+
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Quick Reply Hints */}
+      {latestHints.length > 0 && !loading && !recorder.isRecording && (
+        <div className="flex items-center gap-1.5 overflow-x-auto py-1.5 shrink-0 no-scrollbar">
+          <span className="text-[10px] font-extrabold text-slate-400 uppercase shrink-0">Gợi ý:</span>
+          {latestHints.map((hint, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => setTextInput(hint)}
+              className="text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2.5 py-1 rounded-xl whitespace-nowrap cursor-pointer shrink-0"
+            >
+              "{hint}"
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Live Speech-to-Text interim transcript preview */}
+      {stt.isListening && (
+        <div className="mb-2 px-3.5 py-2 rounded-2xl bg-sky-50 border-2 border-sky-300 text-xs font-bold text-sky-800 flex items-center justify-between gap-2 shrink-0">
+          <span className="flex items-center gap-2 truncate">
+            <span className="w-2.5 h-2.5 rounded-full bg-sky-500 animate-ping shrink-0" />
+            {stt.transcript || 'Đang nghe giọng tiếng Anh của bạn...'}
+          </span>
+          <button
+            type="button"
+            onClick={stt.stopListening}
+            className="text-sky-700 underline font-extrabold shrink-0 cursor-pointer"
+          >
+            Xong
+          </button>
+        </div>
+      )}
+
+      {/* Input & Voice Action Dock */}
+      <div className="pt-2 border-t-2 border-slate-100 space-y-2 shrink-0 bg-slate-50">
+        {recorder.isRecording ? (
+          <div className="flex items-center gap-2 bg-rose-50 border-2 border-rose-300 p-2.5 rounded-2xl">
+            <div className="relative flex items-center justify-center w-9 h-9 shrink-0">
+              <span className="absolute inset-0 rounded-full bg-rose-400 animate-pulse-ring" />
+              <span className="relative w-3.5 h-3.5 rounded-full bg-rose-500" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-extrabold text-rose-700">Đang ghi âm chấm phát âm...</p>
+              <p className="text-[11px] font-bold text-rose-500">
+                0:{String(recorder.durationSec).padStart(2, '0')} · Nói rõ bằng tiếng Anh
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={recorder.cancelRecording}
+              className="px-2.5 py-2 rounded-xl bg-white border border-rose-200 text-rose-600 text-xs font-extrabold cursor-pointer"
+            >
+              Hủy
+            </button>
+            <Button3D variant="emerald" size="sm" onClick={() => void handleToggleAudioRecording()}>
+              <Square className="w-3.5 h-3.5 fill-white" />
+              Gửi AI
+            </Button3D>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <Button3D
+              variant="emerald"
+              size="md"
+              disabled={loading || stt.isListening}
+              onClick={() => void handleToggleAudioRecording()}
+              className="text-xs sm:text-sm"
+            >
+              <AudioLines className="w-4 h-4 shrink-0" />
+              <span>Ghi âm chấm phát âm</span>
+            </Button3D>
+
+            <Button3D
+              variant={stt.isListening ? 'rose' : 'sky'}
+              size="md"
+              disabled={loading}
+              onClick={handleToggleQuickSTT}
+              className="text-xs sm:text-sm"
+            >
+              <Mic className="w-4 h-4 shrink-0" />
+              <span>{stt.isListening ? 'Dừng nhận diện' : 'Nói nhanh (STT)'}</span>
+            </Button3D>
+          </div>
+        )}
+
+        {/* Text Fallback Input */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSendText();
+          }}
+          className="flex items-center gap-2"
+        >
+          <input
+            type="text"
+            value={textInput}
+            onChange={(e) => setTextInput(e.target.value)}
+            disabled={loading || recorder.isRecording}
+            placeholder="Hoặc gõ câu trả lời tiếng Anh tại đây..."
+            className="flex-1 px-4 py-2.5 rounded-2xl border-2 border-slate-200 bg-white focus:border-emerald-500 focus:outline-none text-sm font-semibold"
+          />
+          <button
+            type="submit"
+            disabled={!textInput.trim() || loading || recorder.isRecording}
+            className="w-11 h-11 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-white border-b-4 border-emerald-600 flex items-center justify-center shrink-0 active:translate-y-0.5 cursor-pointer"
+            aria-label="Gửi tin nhắn"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,405 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Heart,
+  KeyRound,
+  Loader2,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  Volume2,
+  X,
+} from 'lucide-react';
+import { AVAILABLE_MODELS, CEFR_LEVELS } from '../../constants/learning';
+import { testApiConnection } from '../../services/gemini';
+import type { CEFRLevel, UserSettings } from '../../types';
+import { Button3D } from '../common/Button3D';
+
+interface SettingsModalProps {
+  isOpen: boolean;
+  settings: UserSettings;
+  onClose: () => void;
+  onUpdateSettings: (patch: Partial<UserSettings>) => void;
+  onOpenPlacementTest: () => void;
+  onResetProgress: (keepApiKey: boolean) => void;
+}
+
+const DAILY_GOALS = [30, 50, 100, 150];
+const TTS_RATES = [
+  { value: 0.8, label: '0.8x Chậm' },
+  { value: 1, label: '1.0x Chuẩn' },
+  { value: 1.15, label: '1.15x Nhanh' },
+];
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  isOpen,
+  settings,
+  onClose,
+  onUpdateSettings,
+  onOpenPlacementTest,
+  onResetProgress,
+}) => {
+  const [apiKey, setApiKey] = useState(settings.apiKey);
+  const [model, setModel] = useState(settings.model);
+  const [customModelMode, setCustomModelMode] = useState(
+    !AVAILABLE_MODELS.some((m) => m.id === settings.model),
+  );
+  const [showKey, setShowKey] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setApiKey(settings.apiKey);
+      setModel(settings.model);
+      setCustomModelMode(!AVAILABLE_MODELS.some((m) => m.id === settings.model));
+      setTestResult(null);
+      setConfirmReset(false);
+    }
+  }, [isOpen, settings.apiKey, settings.model]);
+
+  if (!isOpen) return null;
+
+  const handleTest = async () => {
+    setTesting(true);
+    setTestResult(null);
+    const res = await testApiConnection(apiKey.trim(), model.trim() || 'gemini-2.5-flash');
+    setTesting(false);
+    setTestResult(res);
+  };
+
+  const handleSaveApi = () => {
+    onUpdateSettings({
+      apiKey: apiKey.trim(),
+      model: model.trim() || 'gemini-2.5-flash',
+      onboardingDone: true,
+    });
+    setTestResult({ ok: true, message: 'Đã lưu cấu hình Gemini API thành công!' });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border-2 border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
+        {/* Header */}
+        <div className="px-5 py-4 border-b-2 border-slate-100 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl overflow-hidden shadow-xs shrink-0">
+              <img src="/favicon.svg" alt="Mascot" className="w-full h-full object-cover" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-slate-800 leading-tight">
+                Cài đặt & Tác giả
+              </h2>
+              <p className="text-xs text-slate-500 font-medium">Stupid English by vucongngocthai</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-5 overflow-y-auto flex-1 space-y-6">
+          {/* Author Credit Badge */}
+          <section className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 border-2 border-emerald-200 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="text-2xl">🤪</span>
+              <div>
+                <p className="text-xs font-black text-emerald-950">
+                  Stupid English — Học Tiếng Anh Không Quạu
+                </p>
+                <p className="text-[11px] font-extrabold text-emerald-700 flex items-center gap-1">
+                  Được phát triển bởi <Heart className="w-3 h-3 text-rose-500 fill-rose-500 inline" />{' '}
+                  <span className="underline decoration-emerald-400">vucongngocthai</span>
+                </p>
+              </div>
+            </div>
+            <span className="text-[10px] font-extrabold bg-white px-2 py-1 rounded-xl text-emerald-800 border border-emerald-200 shrink-0">
+              v1.0 PWA
+            </span>
+          </section>
+
+          {/* Section 1: API Key & Model */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                1. Kết nối Gemini API (BYOK)
+              </h3>
+              <a
+                href="https://aistudio.google.com/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-bold text-sky-600 hover:underline inline-flex items-center gap-1"
+              >
+                Lấy Key miễn phí <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+
+            <div className="relative">
+              <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type={showKey ? 'text' : 'password'}
+                value={apiKey}
+                onChange={(e) => {
+                  setApiKey(e.target.value);
+                  setTestResult(null);
+                }}
+                placeholder="AIzaSy..."
+                className="w-full pl-10 pr-11 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold bg-slate-50 focus:bg-white"
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey((s) => !s)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              >
+                {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-600">Chọn Model AI</label>
+                <button
+                  type="button"
+                  onClick={() => setCustomModelMode((v) => !v)}
+                  className="text-[11px] font-bold text-sky-600 hover:underline cursor-pointer"
+                >
+                  {customModelMode ? 'Chọn từ danh sách' : 'Nhập tên model tùy chỉnh'}
+                </button>
+              </div>
+
+              {customModelMode ? (
+                <input
+                  type="text"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  placeholder="vd: gemini-2.5-flash"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-bold"
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-2">
+                  {AVAILABLE_MODELS.map((m) => {
+                    const selected = model === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setModel(m.id)}
+                        className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-emerald-50 border-emerald-500'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-extrabold text-slate-800">{m.label}</span>
+                          {selected && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{m.description}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {testResult && (
+              <div
+                className={`p-3 rounded-2xl border-2 text-xs font-bold flex items-start gap-2 ${
+                  testResult.ok
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                }`}
+              >
+                {testResult.ok ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                )}
+                <span>{testResult.message}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button3D variant="sky" size="sm" onClick={handleTest} disabled={testing || !apiKey.trim()}>
+                {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+                Kiểm tra kết nối
+              </Button3D>
+              <Button3D variant="emerald" size="sm" onClick={handleSaveApi}>
+                Lưu Key & Model
+              </Button3D>
+            </div>
+          </section>
+
+          {/* Section 2: CEFR Level */}
+          <section className="space-y-3 pt-4 border-t-2 border-slate-100">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                2. Trình độ thích ứng (CEFR)
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenPlacementTest();
+                }}
+                className="text-xs font-extrabold text-sky-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Test nhanh 5 câu AI
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {CEFR_LEVELS.map((lvl) => {
+                const active = settings.level === lvl.code;
+                return (
+                  <button
+                    key={lvl.code}
+                    type="button"
+                    onClick={() => onUpdateSettings({ level: lvl.code as CEFRLevel })}
+                    className={`py-2.5 px-2 rounded-2xl border-2 text-center transition-all cursor-pointer ${
+                      active
+                        ? 'bg-emerald-500 text-white border-emerald-600 border-b-4 font-black'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 font-bold'
+                    }`}
+                  >
+                    <div className="text-sm">{lvl.code}</div>
+                    <div className={`text-[10px] truncate ${active ? 'text-emerald-50' : 'text-slate-400'}`}>
+                      {lvl.nameVi.split(' ')[0]}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Section 3: Daily Goal & Voice */}
+          <section className="space-y-4 pt-4 border-t-2 border-slate-100">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+              3. Mục tiêu & Giọng đọc (TTS)
+            </h3>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Mục tiêu XP mỗi ngày</label>
+              <div className="grid grid-cols-4 gap-2">
+                {DAILY_GOALS.map((goal) => (
+                  <button
+                    key={goal}
+                    type="button"
+                    onClick={() => onUpdateSettings({ dailyGoalXP: goal })}
+                    className={`py-2 rounded-xl border-2 text-xs font-extrabold cursor-pointer ${
+                      settings.dailyGoalXP === goal
+                        ? 'bg-amber-400 border-amber-500 text-amber-950'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {goal} XP
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between bg-slate-50 p-3 rounded-2xl border-2 border-slate-100">
+              <div className="flex items-center gap-2">
+                <Volume2 className="w-4 h-4 text-sky-500" />
+                <div>
+                  <p className="text-xs font-extrabold text-slate-700">Tự động đọc câu trả lời AI</p>
+                  <p className="text-[11px] text-slate-500">Phát giọng tiếng Anh ngay khi AI phản hồi</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({ autoPlayTTS: !settings.autoPlayTTS })}
+                className={`w-12 h-7 rounded-full transition-colors p-1 cursor-pointer ${
+                  settings.autoPlayTTS ? 'bg-emerald-500' : 'bg-slate-300'
+                }`}
+              >
+                <div
+                  className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    settings.autoPlayTTS ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Tốc độ giọng đọc mặc định</label>
+              <div className="grid grid-cols-3 gap-2">
+                {TTS_RATES.map((rate) => (
+                  <button
+                    key={rate.value}
+                    type="button"
+                    onClick={() => onUpdateSettings({ ttsRate: rate.value })}
+                    className={`py-2 rounded-xl border-2 text-xs font-extrabold cursor-pointer ${
+                      settings.ttsRate === rate.value
+                        ? 'bg-sky-500 border-sky-600 text-white'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {rate.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* PWA Install Tip for iPhone */}
+          <section className="p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-start gap-3">
+            <Smartphone className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-emerald-900 space-y-0.5">
+              <p className="font-extrabold">Cài Stupid English lên iPhone (PWA)</p>
+              <p className="text-emerald-800/90 leading-relaxed">
+                Mở web bằng <strong>Safari</strong> → bấm nút <strong>Chia sẻ (Share)</strong> ở cạnh dưới → chọn <strong>"Thêm vào Màn hình chính"</strong> để có icon con ngáo ngơ full màn hình siêu mượt!
+              </p>
+            </div>
+          </section>
+
+          {/* Danger Zone */}
+          <section className="pt-3 border-t-2 border-slate-100">
+            {!confirmReset ? (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="w-full py-2.5 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-50 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                Đặt lại dữ liệu học tập cục bộ
+              </button>
+            ) : (
+              <div className="p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-200 space-y-2.5">
+                <p className="text-xs font-bold text-rose-800">
+                  Bạn có chắc muốn xóa Streak, XP, lịch sử bài viết và đặt lại kho từ vựng về mặc định?
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button3D variant="outline" size="sm" onClick={() => setConfirmReset(false)}>
+                    Hủy
+                  </Button3D>
+                  <Button3D
+                    variant="rose"
+                    size="sm"
+                    onClick={() => {
+                      onResetProgress(true);
+                      setConfirmReset(false);
+                    }}
+                  >
+                    Xác nhận xóa
+                  </Button3D>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};
