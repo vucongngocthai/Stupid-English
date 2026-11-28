@@ -171,7 +171,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   setApiKey(e.target.value);
                   setTestResult(null);
                 }}
-                placeholder="AIzaSy..."
+                placeholder="Dán Gemini API Key của bạn vào đây..."
                 className="w-full pl-10 pr-11 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold bg-slate-50 focus:bg-white"
               />
               <button

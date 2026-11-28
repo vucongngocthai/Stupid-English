@@ -177,11 +177,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                       3
                     </span>
                     <span>
-                      Sao chép key (bắt đầu bằng{' '}
-                      <code className="px-1 py-0.5 rounded bg-sky-100 text-sky-900 font-mono text-[11px]">
-                        AIza...
-                      </code>
-                      ) và dán vào ô bên dưới. Hệ thống sẽ tự tìm model đang mở cho key của bạn!
+                      Sao chép mã API Key vừa tạo và dán vào ô bên dưới. Hệ thống sẽ tự tìm model đang mở cho key của bạn!
                     </span>
                   </li>
                 </ol>
@@ -201,7 +197,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                       setApiKey(e.target.value);
                       setTestStatus(null);
                     }}
-                    placeholder="Dán API Key (AIzaSy...)"
+                    placeholder="Dán Gemini API Key của bạn vào đây..."
                     className="w-full pl-10 pr-11 py-3 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold bg-slate-50 focus:bg-white transition-colors"
                   />
                   <button
