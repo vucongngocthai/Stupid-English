@@ -32,12 +32,16 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 }) => {
   const [step, setStep] = useState<1 | 2>(1);
   const [apiKey, setApiKey] = useState(settings.apiKey);
-  const [model, setModel] = useState(settings.model || 'gemini-2.5-flash');
+  const [model, setModel] = useState(settings.model || 'gemini-2.0-flash');
   const [selectedLevel, setSelectedLevel] = useState<CEFRLevel>(settings.level);
   const [showKey, setShowKey] = useState(false);
 
   const [testing, setTesting] = useState(false);
-  const [testStatus, setTestStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [testStatus, setTestStatus] = useState<{
+    ok: boolean;
+    message: string;
+    fallbackModel?: string;
+  } | null>(null);
 
   if (!isOpen) return null;
 
@@ -51,6 +55,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     const res = await testApiConnection(apiKey.trim(), model);
     setTesting(false);
     setTestStatus(res);
+    if (res.ok && res.fallbackModel) {
+      setModel(res.fallbackModel);
+    }
   };
 
   const handleSaveKeyNext = async () => {
@@ -63,6 +70,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       const res = await testApiConnection(apiKey.trim(), model);
       setTesting(false);
       setTestStatus(res);
+      if (res.ok && res.fallbackModel) {
+        setModel(res.fallbackModel);
+      }
       if (!res.ok) return;
     }
     setStep(2);

@@ -51,7 +51,7 @@ export function parseGeminiError(error: unknown): string {
   }
 
   if (lower.includes('404') || lower.includes('not_found') || lower.includes('is not found')) {
-    return 'Model AI bạn chọn hiện không khả dụng với API Key này. Hãy mở Cài đặt và đổi sang "gemini-2.5-flash".';
+    return 'Model AI này chưa được Google AI Studio kích hoạt cho API Key của bạn. Vui lòng chọn "Gemini 2.0 Flash" hoặc "Gemini 1.5 Flash" nhé!';
   }
 
   if (
@@ -93,18 +93,23 @@ function safeJsonParse<T>(text: string | undefined): T {
 export async function testApiConnection(
   apiKey: string,
   model: string,
-): Promise<{ ok: boolean; message: string }> {
-  try {
+): Promise<{ ok: boolean; message: string; fallbackModel?: string }> {
+  const tryModel = async (targetModel: string) => {
     const ai = createClient(apiKey);
     const response = await ai.models.generateContent({
-      model,
+      model: targetModel,
       contents: 'Reply with strictly one word: OK',
       config: {
         maxOutputTokens: 16,
         temperature: 0,
       },
     });
-    if (response.text) {
+    return Boolean(response.text);
+  };
+
+  try {
+    const success = await tryModel(model);
+    if (success) {
       return {
         ok: true,
         message: `Kết nối thành công với ${model}! Sẵn sàng học ngay.`,
@@ -115,6 +120,33 @@ export async function testApiConnection(
       message: 'API kết nối được nhưng không trả về nội dung. Vui lòng thử lại.',
     };
   } catch (err) {
+    const rawError = err instanceof Error ? err.message : String(err ?? '');
+    const is404 =
+      rawError.includes('404') ||
+      rawError.toLowerCase().includes('not_found') ||
+      rawError.toLowerCase().includes('is not found');
+
+    // Auto-detect fallback if current model is not found in user's Google AI Studio project
+    if (is404) {
+      const candidates = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.0-flash-lite'].filter(
+        (m) => m !== model,
+      );
+      for (const candidate of candidates) {
+        try {
+          const ok = await tryModel(candidate);
+          if (ok) {
+            return {
+              ok: true,
+              fallbackModel: candidate,
+              message: `Model ban đầu chưa mở cho key này — hệ thống đã tự động kết nối thành công với ${candidate}!`,
+            };
+          }
+        } catch {
+          // continue checking next fallback
+        }
+      }
+    }
+
     return {
       ok: false,
       message: parseGeminiError(err),

@@ -27,7 +27,7 @@ export function getOffsetDateKey(daysOffset: number): string {
 
 const DEFAULT_SETTINGS: UserSettings = {
   apiKey: '',
-  model: 'gemini-2.5-flash',
+  model: 'gemini-2.0-flash',
   level: 'B1',
   dailyGoalXP: 50,
   ttsRate: 1,

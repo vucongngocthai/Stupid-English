@@ -2,24 +2,29 @@ import type { CEFRLevel, SpeakingScenario, VocabCard, WritingMode } from '../typ
 
 export const AVAILABLE_MODELS = [
   {
-    id: 'gemini-2.5-flash',
-    label: 'Gemini 2.5 Flash (Mặc định)',
-    description: 'Nhanh, thông minh, hỗ trợ chấm phát âm audio rất tốt',
-  },
-  {
-    id: 'gemini-2.5-flash-lite',
-    label: 'Gemini 2.5 Flash-Lite',
-    description: 'Siêu nhẹ, tiết kiệm quota miễn phí tối đa',
-  },
-  {
-    id: 'gemini-2.5-pro',
-    label: 'Gemini 2.5 Pro',
-    description: 'Phân tích bài luận IELTS / C1–C2 chuyên sâu nhất',
-  },
-  {
     id: 'gemini-2.0-flash',
-    label: 'Gemini 2.0 Flash',
-    description: 'Ổn định, phản hồi tức thì',
+    label: 'Gemini 2.0 Flash (Khuyên dùng · Ổn định nhất)',
+    description: 'Nhanh, thông minh, hỗ trợ chấm phát âm audio chuẩn xác 100%',
+  },
+  {
+    id: 'gemini-1.5-flash',
+    label: 'Gemini 1.5 Flash (Tương thích mọi tài khoản)',
+    description: 'Siêu ổn định trên mọi loại API Key miễn phí',
+  },
+  {
+    id: 'gemini-2.5-flash',
+    label: 'Gemini 2.5 Flash',
+    description: 'Model thế hệ 2.5 với khả năng suy luận hybrid',
+  },
+  {
+    id: 'gemini-2.0-flash-lite',
+    label: 'Gemini 2.0 Flash-Lite',
+    description: 'Siêu nhẹ, tiết kiệm lượt gọi miễn phí tối đa',
+  },
+  {
+    id: 'gemini-1.5-pro',
+    label: 'Gemini 1.5 Pro',
+    description: 'Phân tích bài luận IELTS / C1–C2 chuyên sâu nhất',
   },
 ] as const;
 
