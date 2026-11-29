@@ -49,6 +49,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [apiKey, setApiKey] = useState(settings.apiKey);
   const [model, setModel] = useState(settings.model);
+  const [catNameDraft, setCatNameDraft] = useState(settings.catName || DEFAULT_CAT_NAME);
+  const [catNameSavedMsg, setCatNameSavedMsg] = useState(false);
   const [discoveredModels, setDiscoveredModels] = useState<ModelOption[]>([]);
   const [customModelMode, setCustomModelMode] = useState(false);
   const [showKey, setShowKey] = useState(false);
@@ -72,11 +74,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (isOpen) {
       setApiKey(settings.apiKey);
       setModel(settings.model);
+      setCatNameDraft(settings.catName?.trim() ? settings.catName : DEFAULT_CAT_NAME);
+      setCatNameSavedMsg(false);
       setCustomModelMode(false);
       setTestResult(null);
       setConfirmReset(false);
     }
-  }, [isOpen, settings.apiKey, settings.model]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -103,6 +108,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setTestResult({ ok: true, message: 'Đã lưu cấu hình Gemini API thành công!' });
   };
 
+  const commitCatName = (showFeedback = false) => {
+    const cleaned = catNameDraft.trim().slice(0, 20) || DEFAULT_CAT_NAME;
+    setCatNameDraft(cleaned);
+    onUpdateSettings({ catName: cleaned });
+    if (showFeedback) {
+      setCatNameSavedMsg(true);
+      window.setTimeout(() => setCatNameSavedMsg(false), 1800);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-[#322217]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="w-full max-w-lg bg-[#FFFDF7] rounded-t-3xl sm:rounded-3xl border-2 border-[#C8AC82] max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
@@ -121,7 +136,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              commitCatName(false);
+              onClose();
+            }}
             className="w-9 h-9 rounded-xl bg-[#FFFDF7] hover:bg-[#EFE0C2] border border-[#D9BD91] text-[#6E5340] flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -136,7 +154,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span className="text-2xl">🍲</span>
               <div>
                 <p className="text-xs font-black text-[#4A3425]">
-                  Stupid English — Cats &amp; Soup Edition
+                  Stupid English — Học Tiếng Anh Không Quạu
                 </p>
                 <p className="text-[11px] font-extrabold text-[#568139] flex items-center gap-1">
                   Được phát triển bởi <Heart className="w-3 h-3 text-[#DE6974] fill-[#DE6974] inline" />{' '}
@@ -158,6 +176,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  commitCatName(false);
                   onClose();
                   onOpenWardrobe();
                 }}
@@ -168,15 +187,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#5C4033]">Tên bé mèo của bạn</label>
-              <input
-                type="text"
-                maxLength={20}
-                value={settings.catName ?? DEFAULT_CAT_NAME}
-                onChange={(e) => onUpdateSettings({ catName: e.target.value })}
-                placeholder="VD: Mèo Súp, Hoàng Thượng..."
-                className="w-full px-3.5 py-2 rounded-xl border-2 border-[#DEC9A6] focus:border-[#739E53] focus:outline-none text-sm font-extrabold bg-[#FFFDF7] text-[#4A3425]"
-              />
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-[#5C4033]">Tên bé mèo của bạn</label>
+                {catNameSavedMsg && (
+                  <span className="text-[11px] font-extrabold text-[#568139]">✓ Đã lưu tên</span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  maxLength={20}
+                  value={catNameDraft}
+                  onChange={(e) => {
+                    setCatNameDraft(e.target.value);
+                    setCatNameSavedMsg(false);
+                  }}
+                  onBlur={() => {
+                    if (catNameDraft.trim()) {
+                      onUpdateSettings({ catName: catNameDraft.trim().slice(0, 20) });
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      commitCatName(true);
+                    }
+                  }}
+                  placeholder="Nhập tên bé mèo mới..."
+                  className="flex-1 min-w-0 px-3.5 py-2 rounded-xl border-2 border-[#DEC9A6] focus:border-[#739E53] focus:outline-none text-sm font-extrabold bg-[#FFFDF7] text-[#4A3425]"
+                />
+                <Button3D
+                  variant="emerald"
+                  size="sm"
+                  onClick={() => commitCatName(true)}
+                  className="shrink-0"
+                >
+                  Lưu
+                </Button3D>
+              </div>
             </div>
 
             <div className="space-y-1.5">

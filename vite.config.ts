@@ -19,7 +19,7 @@ export default defineConfig({
         name: 'Stupid English — Học Tiếng Anh Không Quạu',
         short_name: 'Stupid English',
         description:
-          'Web App học tiếng Anh phong cách Mèo & Súp siêu bựa chuẩn PWA by vucongngocthai. Tích hợp Gemini AI (BYOK) — Ngữ pháp, Luyện nói, Luyện viết & Flashcard 3D.',
+          'Web App học tiếng Anh siêu bựa & thông minh chuẩn PWA by vucongngocthai. Tích hợp Gemini AI (BYOK) — Ngữ pháp, Luyện nói, Luyện viết & Flashcard 3D.',
         theme_color: '#FAF3E0',
         background_color: '#FAF3E0',
         display: 'standalone',

@@ -97,7 +97,7 @@ export function useAppState() {
     const merged: UserSettings = {
       ...DEFAULT_SETTINGS,
       ...rawSettings,
-      catName: rawSettings.catName?.trim() ? rawSettings.catName : DEFAULT_CAT_NAME,
+      catName: rawSettings.catName === undefined ? DEFAULT_CAT_NAME : rawSettings.catName,
       catSassLevel: rawSettings.catSassLevel ?? 'sassy',
     };
     if (RETIRED_MODELS.has(merged.model)) {
