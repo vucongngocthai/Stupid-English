@@ -1,9 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  BookmarkCheck,
+  BookmarkPlus,
   BookOpen,
+  Camera,
   CheckCircle2,
+  ImagePlus,
   Layers,
   Loader2,
   Plus,
@@ -13,12 +17,21 @@ import {
   Trash2,
   Trophy,
   Volume2,
+  X,
   XCircle,
   Zap,
 } from 'lucide-react';
 import { useTextToSpeech } from '../../hooks/useTextToSpeech';
-import { generateVocabQuiz } from '../../services/gemini';
-import type { QuizQuestion, SRSRating, UserSettings, VocabCard } from '../../types';
+import { extractVocabFromImage, generateVocabQuiz } from '../../services/gemini';
+import type {
+  ExtractedVocabItem,
+  ImageVocabResult,
+  QuizQuestion,
+  SRSRating,
+  UserSettings,
+  VocabCard,
+} from '../../types';
+import { compressImageToBase64 } from '../../utils/imageUtils';
 import { Button3D } from '../common/Button3D';
 
 type VocabSubTab = 'deck' | 'flashcards' | 'quiz';
@@ -28,11 +41,16 @@ interface VocabTabProps {
   vocab: VocabCard[];
   initialSubTab?: VocabSubTab | null;
   onClearInitialSubTab: () => void;
+  hasWord: (word: string) => boolean;
   onSaveWordWithAI: (
     word: string,
     source: VocabCard['source'],
     context?: string,
   ) => Promise<{ ok: boolean; alreadyExists?: boolean; error?: string }>;
+  onAddBulkWords: (
+    items: ExtractedVocabItem[],
+    source: VocabCard['source'],
+  ) => { addedCount: number; skippedCount: number };
   onDeleteWord: (id: string) => void;
   onReviewCard: (id: string, rating: SRSRating) => void;
   onAwardQuizXP: (xp: number, message: string) => void;
@@ -55,7 +73,9 @@ export const VocabTab: React.FC<VocabTabProps> = ({
   vocab,
   initialSubTab,
   onClearInitialSubTab,
+  hasWord,
   onSaveWordWithAI,
+  onAddBulkWords,
   onDeleteWord,
   onReviewCard,
   onAwardQuizXP,
@@ -67,6 +87,14 @@ export const VocabTab: React.FC<VocabTabProps> = ({
   const [search, setSearch] = useState('');
   const [onlyDue, setOnlyDue] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Image Vocab Scanner state
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const [imageScanning, setImageScanning] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imageSizeKB, setImageSizeKB] = useState<number | null>(null);
+  const [imageScanResult, setImageScanResult] = useState<ImageVocabResult | null>(null);
 
   // Flashcard 3D state
   const [practiceAllMode, setPracticeAllMode] = useState(false);
@@ -140,6 +168,47 @@ export const VocabTab: React.FC<VocabTabProps> = ({
     } else if (res.error) {
       setError(res.error);
     }
+  };
+
+  const handleImageFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset input value so selecting the same image again still triggers onChange
+    e.target.value = '';
+    if (!file) return;
+
+    if (!settings.apiKey.trim()) {
+      setError('Bạn chưa nhập Gemini API Key để quét ảnh lấy từ vựng. Hãy mở Cài đặt nhé!');
+      return;
+    }
+
+    setError(null);
+    setImageScanResult(null);
+    setImageScanning(true);
+
+    try {
+      const compressed = await compressImageToBase64(file, 800, 0.75);
+      setImagePreview(compressed.previewDataUrl);
+      setImageSizeKB(compressed.sizeKB);
+
+      const scanRes = await extractVocabFromImage(
+        settings.apiKey,
+        settings.model,
+        settings.level,
+        compressed.base64,
+        compressed.mimeType,
+      );
+      setImageScanResult(scanRes);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể phân tích hình ảnh lúc này.');
+    } finally {
+      setImageScanning(false);
+    }
+  };
+
+  const clearImageScanner = () => {
+    setImagePreview(null);
+    setImageSizeKB(null);
+    setImageScanResult(null);
   };
 
   const handleRateCard = (rating: SRSRating) => {
@@ -310,6 +379,204 @@ export const VocabTab: React.FC<VocabTabProps> = ({
               </Button3D>
             </div>
           </form>
+
+          {/* Image-to-Vocabulary Multimodal Scanner */}
+          <div className="rounded-3xl bg-gradient-to-br from-sky-50 via-white to-amber-50 border-2 border-sky-200 shadow-[0_3px_0_0_#bae6fd] p-4 space-y-3">
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => void handleImageFileSelected(e)}
+              className="hidden"
+            />
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handleImageFileSelected(e)}
+              className="hidden"
+            />
+
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-xs font-extrabold text-sky-800 flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-sky-600" />
+                  Quét hình ảnh lấy từ vựng (1 lượt AI → 5–8 từ)
+                </p>
+                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                  Chụp đồ vật, thực đơn, trang sách hay đường phố — ảnh tự nén nhỏ để tiết kiệm tối đa token!
+                </p>
+              </div>
+              {(imagePreview || imageScanResult) && !imageScanning && (
+                <button
+                  type="button"
+                  onClick={clearImageScanner}
+                  className="w-7 h-7 rounded-xl bg-white border border-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center shrink-0 cursor-pointer"
+                  aria-label="Đóng kết quả quét ảnh"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button3D
+                type="button"
+                variant="sky"
+                size="sm"
+                disabled={imageScanning}
+                onClick={() => cameraInputRef.current?.click()}
+              >
+                <Camera className="w-4 h-4" />
+                Chụp ảnh
+              </Button3D>
+              <Button3D
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={imageScanning}
+                onClick={() => galleryInputRef.current?.click()}
+              >
+                <ImagePlus className="w-4 h-4 text-amber-500" />
+                Chọn từ thư viện
+              </Button3D>
+            </div>
+
+            {/* Scanning preview + spinner */}
+            {imageScanning && (
+              <div className="flex items-center gap-3 bg-white rounded-2xl p-3 border-2 border-sky-100">
+                {imagePreview && (
+                  <img
+                    src={imagePreview}
+                    alt="Ảnh đang quét"
+                    className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0"
+                  />
+                )}
+                <div className="space-y-1 text-xs">
+                  <div className="flex items-center gap-1.5 font-extrabold text-sky-700">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Gemini đang nhìn ảnh & rút từ vựng...
+                  </div>
+                  {imageSizeKB && (
+                    <p className="text-[11px] text-slate-500 font-medium">
+                      Đã nén siêu nhẹ còn ~{imageSizeKB} KB (tiết kiệm token)
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Scan Results */}
+            {imageScanResult && !imageScanning && (
+              <div className="space-y-3 pt-1">
+                <div className="flex items-start gap-3 bg-white rounded-2xl p-3 border-2 border-sky-100">
+                  {imagePreview && (
+                    <img
+                      src={imagePreview}
+                      alt="Ảnh đã quét"
+                      className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0"
+                    />
+                  )}
+                  <div className="flex-1 min-w-0 text-xs space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-extrabold text-slate-800 leading-snug">
+                        {imageScanResult.sceneSummaryEn}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => tts.speak(imageScanResult.sceneSummaryEn, 'img-scene')}
+                        className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 cursor-pointer"
+                        title="Nghe mô tả ảnh"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-500 font-medium">
+                      🇻🇳 {imageScanResult.sceneSummaryVi}
+                    </p>
+                  </div>
+                </div>
+
+                {(() => {
+                  const unsavedItems = imageScanResult.items.filter((item) => !hasWord(item.word));
+                  return unsavedItems.length > 0 ? (
+                    <Button3D
+                      type="button"
+                      variant="emerald"
+                      size="md"
+                      fullWidth
+                      onClick={() => onAddBulkWords(unsavedItems, 'image')}
+                    >
+                      <BookmarkPlus className="w-4 h-4" />
+                      Lưu tất cả {unsavedItems.length} từ mới vào kho (0 thêm token!)
+                    </Button3D>
+                  ) : (
+                    <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-emerald-700 text-center flex items-center justify-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Đã lưu toàn bộ từ vựng trong ảnh vào kho của bạn!
+                    </div>
+                  );
+                })()}
+
+                <div className="space-y-2">
+                  {imageScanResult.items.map((item, idx) => {
+                    const alreadySaved = hasWord(item.word);
+                    return (
+                      <div
+                        key={idx}
+                        className="bg-white rounded-2xl p-3 border border-slate-200 space-y-1 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-black text-sm text-slate-800">{item.word}</span>
+                              <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10px] font-extrabold border border-amber-200">
+                                {item.partOfSpeech}
+                              </span>
+                              <span className="font-mono text-[11px] text-slate-400">{item.ipa}</span>
+                            </div>
+                            <p className="font-bold text-emerald-700 mt-0.5">{item.meaningVi}</p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => tts.speak(item.word, `scan-w-${idx}`)}
+                              className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center cursor-pointer"
+                              title="Nghe phát âm"
+                            >
+                              <Volume2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={alreadySaved}
+                              onClick={() => onAddBulkWords([item], 'image')}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border cursor-pointer ${
+                                alreadySaved
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700 cursor-default'
+                                  : 'bg-sky-500 border-sky-600 text-white hover:bg-sky-400 active:scale-95'
+                              }`}
+                            >
+                              {alreadySaved ? (
+                                <>
+                                  <BookmarkCheck className="w-3.5 h-3.5" /> Đã lưu
+                                </>
+                              ) : (
+                                <>
+                                  <BookmarkPlus className="w-3.5 h-3.5" /> Lưu
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-600 italic">"{item.exampleEn}"</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Search & Due Filter */}
           <div className="flex items-center gap-2">

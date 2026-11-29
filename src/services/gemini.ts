@@ -2,8 +2,9 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { getLevelMeta, type ModelOption } from '../constants/learning';
 import type {
   CEFRLevel,
-  PlacementQuestion,
-  PlacementResult,
+  GrammarQuestion,
+  GrammarTopic,
+  ImageVocabResult,
   PronunciationFeedback,
   QuizQuestion,
   SpeakingMessage,
@@ -265,134 +266,6 @@ export async function testApiConnection(
   };
 }
 
-/**
- * 2. Generate 5-question Adaptive CEFR Placement Test
- */
-export async function generatePlacementTest(
-  apiKey: string,
-  model: string,
-): Promise<PlacementQuestion[]> {
-  try {
-    const ai = createClient(apiKey);
-    const response = await ai.models.generateContent({
-      model,
-      contents: `Create a fast, high-signal 5-question English CEFR placement test for a Vietnamese learner.
-Questions MUST strictly progress in difficulty:
-- Q1: A1-A2 (basic grammar & everyday vocab)
-- Q2: A2-B1 (tenses, prepositions, practical context)
-- Q3: B1-B2 (phrasal verbs, conditionals, natural collocation)
-- Q4: B2-C1 (nuanced vocabulary, complex grammar/inversion)
-- Q5: C1-C2 (subtle idiomatic/academic register & precision)
-Each question must have exactly 4 short, clear options (no A/B/C/D prefix), correctIndex (0-3), and a concise explanation in Vietnamese.`,
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.7,
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            questions: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  id: { type: Type.INTEGER },
-                  levelTag: {
-                    type: Type.STRING,
-                    enum: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
-                  },
-                  question: { type: Type.STRING },
-                  options: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
-                  correctIndex: { type: Type.INTEGER },
-                  explanationVi: { type: Type.STRING },
-                },
-                required: ['id', 'levelTag', 'question', 'options', 'correctIndex', 'explanationVi'],
-              },
-            },
-          },
-          required: ['questions'],
-        },
-      },
-    });
-
-    const parsed = safeJsonParse<{ questions: PlacementQuestion[] }>(response.text);
-    if (!parsed.questions?.length) {
-      throw new Error('Không tạo được bộ câu hỏi kiểm tra.');
-    }
-    return parsed.questions.slice(0, 5);
-  } catch (err) {
-    throw new Error(parseGeminiError(err));
-  }
-}
-
-/**
- * 3. Evaluate 5-question Placement Test
- */
-export async function evaluatePlacementTest(
-  apiKey: string,
-  model: string,
-  questions: PlacementQuestion[],
-  selectedIndices: number[],
-): Promise<PlacementResult> {
-  try {
-    const ai = createClient(apiKey);
-    const breakdown = questions.map((q, idx) => {
-      const userChoice = selectedIndices[idx];
-      const correct = userChoice === q.correctIndex;
-      return {
-        levelTag: q.levelTag,
-        question: q.question,
-        userAnswer: q.options[userChoice] ?? 'No answer',
-        correctAnswer: q.options[q.correctIndex],
-        isCorrect: correct,
-      };
-    });
-    const score = breakdown.filter((b) => b.isCorrect).length;
-
-    const response = await ai.models.generateContent({
-      model,
-      contents: `Evaluate this Vietnamese learner's 5-question English placement test result and recommend their exact starting CEFR level (A1, A2, B1, B2, C1, or C2).
-Score: ${score}/${questions.length}
-Breakdown: ${JSON.stringify(breakdown)}
-Provide encouraging, accurate feedback in Vietnamese.`,
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.3,
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            recommendedLevel: {
-              type: Type.STRING,
-              enum: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
-            },
-            summaryVi: { type: Type.STRING },
-            strengthsVi: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            focusAreasVi: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-          },
-          required: ['recommendedLevel', 'summaryVi', 'strengthsVi', 'focusAreasVi'],
-        },
-      },
-    });
-
-    const parsed = safeJsonParse<Omit<PlacementResult, 'score' | 'total'>>(response.text);
-    return {
-      ...parsed,
-      score,
-      total: questions.length,
-    };
-  } catch (err) {
-    throw new Error(parseGeminiError(err));
-  }
-}
-
 export interface SpeakingStartResponse {
   aiReply: string;
   aiReplyVi: string;
@@ -545,23 +418,31 @@ export async function speakingTurnAudio(
   history: SpeakingMessage[],
   audioBase64: string,
   mimeType: string,
+  replyHints?: string[],
 ): Promise<SpeakingAudioTurnResponse> {
   try {
     const ai = createClient(apiKey);
     const levelMeta = getLevelMeta(level);
+    const hintsLine = replyHints?.length
+      ? `Suggested reply hints visible to the learner: ${replyHints.map((h) => `"${h}"`).join(' | ')}`
+      : '';
 
-    const promptText = `Listen carefully to the learner's English audio recording in this roleplay.
+    const promptText = `Listen VERY carefully to the Vietnamese learner's English audio recording in this roleplay.
 Your Role: ${scenario.roleAi}
 Scenario: ${scenario.contextEn}
 Learner CEFR Level: ${level} (${levelMeta.guidanceEn})
+${hintsLine}
 
 Recent conversation:
 ${formatHistory(history)}
 
-Tasks:
-1. Transcribe accurately what the user said in English ("userTranscript"). If the audio is silent or unintelligible, write "(Không nghe rõ âm thanh)" and gently advise them to speak closer to the mic.
+Critical transcription & coaching rules:
+1. Transcribe accurately what the user said in English ("userTranscript"):
+   - The speaker is a Vietnamese learner of English. Expect typical Vietnamese-accented English features (soft/dropped ending consonants like -s/-ed/-t/-d/-k, th -> t/d, r/l, s/sh, or flat intonation).
+   - Use the conversation context and suggested hints to accurately disambiguate slightly mispronounced English words instead of hallucinating unrelated words.
+   - Only write "(Không nghe rõ âm thanh)" if the clip is genuinely silent or pure noise.
 2. Evaluate their spoken delivery thoroughly ("pronunciation"):
-   - "score": 0 to 100 realistic pronunciation & intonation score appropriate for ${level}.
+   - "score": 0 to 100 realistic pronunciation & intonation score calibrated for ${level}.
    - "intonationRating": one short Vietnamese label like "Tự nhiên", "Khá tốt", or "Cần lên xuống giọng thêm".
    - "fluencyRating": one short Vietnamese label like "Trôi chảy", "Khá mượt", or "Còn ngập ngừng".
    - "commentVi": concise, encouraging Vietnamese coaching on pronunciation, word stress, ending sounds (-s/-ed), and rhythm.
@@ -920,6 +801,194 @@ Rules:
       throw new Error('Không thể tạo câu hỏi bài tập lúc này.');
     }
     return parsed.questions.slice(0, 5);
+  } catch (err) {
+    throw new Error(parseGeminiError(err));
+  }
+}
+
+/**
+ * 11. Generate 5-question AI Grammar Practice for a specific Grammar Topic
+ */
+export async function generateGrammarQuiz(
+  apiKey: string,
+  model: string,
+  level: CEFRLevel,
+  topic: GrammarTopic,
+): Promise<GrammarQuestion[]> {
+  try {
+    const ai = createClient(apiKey);
+    const levelMeta = getLevelMeta(level);
+
+    const response = await ai.models.generateContent({
+      model,
+      contents: `Create a crisp, high-value 5-question English grammar practice quiz for a Vietnamese learner.
+Target Grammar Topic: ${topic.titleEn} (${topic.titleVi}) — Target level ${topic.level}
+Learner Current Level: ${level} (${levelMeta.guidanceEn})
+Common Vietnamese trap to test at least once: "${topic.commonMistake.wrong}" -> "${topic.commonMistake.right}"
+
+Rules:
+- Include 3 "multiple-choice" fill-in-the-blank sentences (with "_____") and 2 "find-error" questions asking "Chọn câu đúng ngữ pháp nhất:" (where 3 options have realistic learner mistakes and 1 is fully correct).
+- Each question MUST have exactly 4 distinct options (no A/B/C/D prefix), correctIndex (0-3), and a short, clear Vietnamese explanation (explanationVi).`,
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0.7,
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            questions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.INTEGER },
+                  type: {
+                    type: Type.STRING,
+                    enum: ['multiple-choice', 'find-error'],
+                  },
+                  prompt: { type: Type.STRING },
+                  options: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  correctIndex: { type: Type.INTEGER },
+                  explanationVi: { type: Type.STRING },
+                },
+                required: ['id', 'type', 'prompt', 'options', 'correctIndex', 'explanationVi'],
+              },
+            },
+          },
+          required: ['questions'],
+        },
+      },
+    });
+
+    const parsed = safeJsonParse<{ questions: GrammarQuestion[] }>(response.text);
+    if (!parsed.questions?.length) {
+      throw new Error('Không tạo được bài tập ngữ pháp lúc này.');
+    }
+    return parsed.questions.slice(0, 5);
+  } catch (err) {
+    throw new Error(parseGeminiError(err));
+  }
+}
+
+/**
+ * 12. Ask quick follow-up question about a Grammar Topic (concise, low-token)
+ */
+export async function askGrammarCoach(
+  apiKey: string,
+  model: string,
+  level: CEFRLevel,
+  topic: GrammarTopic,
+  question: string,
+): Promise<string> {
+  try {
+    const ai = createClient(apiKey);
+    const response = await ai.models.generateContent({
+      model,
+      contents: `You are a friendly, witty Vietnamese English tutor ("Stupid English").
+Grammar Topic: ${topic.titleEn} (${topic.titleVi})
+Learner Level: ${level}
+Learner's question: "${question.trim()}"
+
+Answer in Vietnamese in 3–5 concise sentences with 1–2 clear English examples. Keep it direct, easy to understand, and practical (no fluff).`,
+      config: {
+        temperature: 0.5,
+        maxOutputTokens: 450,
+      },
+    });
+
+    if (!response.text?.trim()) {
+      throw new Error('Gia sư AI chưa trả về câu trả lời. Bạn thử hỏi lại nhé!');
+    }
+    return response.text.trim();
+  } catch (err) {
+    throw new Error(parseGeminiError(err));
+  }
+}
+
+/**
+ * 13. Multimodal Vision: Extract 5-8 ready-to-save vocabulary cards from an image in ONE single call
+ */
+export async function extractVocabFromImage(
+  apiKey: string,
+  model: string,
+  level: CEFRLevel,
+  imageBase64: string,
+  mimeType: string,
+): Promise<ImageVocabResult> {
+  try {
+    const ai = createClient(apiKey);
+    const levelMeta = getLevelMeta(level);
+
+    const promptText = `Analyze this image to help a Vietnamese learner build practical English vocabulary.
+Learner CEFR Level: ${level} (${levelMeta.guidanceEn})
+
+Tasks:
+1. Write a natural 1-sentence English description of what is in the image ("sceneSummaryEn") and its Vietnamese translation ("sceneSummaryVi").
+2. Extract 5 to 8 of the MOST useful English words, collocations, or phrases visible in or directly describing this image (objects, food items, actions, textures/adjectives, or key English terms if it's a menu/book/sign).
+3. Calibrate word usefulness to CEFR ${level} (not overly trivial if level is B2+, clear everyday essentials if A1–A2).
+4. For EACH item, provide complete flashcard fields so the app can save them immediately with zero extra API calls:
+   - "word": normalized English word or phrase
+   - "partOfSpeech": e.g., "noun", "verb", "adjective", "phrase"
+   - "ipa": accurate IPA inside slashes
+   - "meaningVi": accurate, natural Vietnamese meaning matching the image context
+   - "exampleEn": 1 vivid English sentence referencing what is shown in the image
+   - "exampleVi": Vietnamese translation of the example sentence`;
+
+    const response = await ai.models.generateContent({
+      model,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              inlineData: {
+                mimeType: mimeType || 'image/jpeg',
+                data: imageBase64,
+              },
+            },
+            { text: promptText },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0.4,
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            sceneSummaryEn: { type: Type.STRING },
+            sceneSummaryVi: { type: Type.STRING },
+            items: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  word: { type: Type.STRING },
+                  partOfSpeech: { type: Type.STRING },
+                  ipa: { type: Type.STRING },
+                  meaningVi: { type: Type.STRING },
+                  exampleEn: { type: Type.STRING },
+                  exampleVi: { type: Type.STRING },
+                },
+                required: ['word', 'partOfSpeech', 'ipa', 'meaningVi', 'exampleEn', 'exampleVi'],
+              },
+            },
+          },
+          required: ['sceneSummaryEn', 'sceneSummaryVi', 'items'],
+        },
+      },
+    });
+
+    const parsed = safeJsonParse<ImageVocabResult>(response.text);
+    if (!parsed.items?.length) {
+      throw new Error('Không trích xuất được từ vựng nào từ ảnh này. Bạn thử chọn ảnh rõ nét hơn nhé!');
+    }
+    return {
+      ...parsed,
+      items: parsed.items.slice(0, 8),
+    };
   } catch (err) {
     throw new Error(parseGeminiError(err));
   }

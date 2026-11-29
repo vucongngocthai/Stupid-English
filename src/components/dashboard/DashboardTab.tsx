@@ -1,20 +1,22 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
   Flame,
+  GraduationCap,
   KeyRound,
   Mic,
   PenLine,
   Sparkles,
   Target,
-  Trophy,
+  TrendingUp,
   Zap,
 } from 'lucide-react';
+import { GRAMMAR_TOPICS } from '../../constants/grammar';
 import { getLevelMeta } from '../../constants/learning';
 import { getLocalDateKey } from '../../hooks/useAppState';
-import type { ActiveTab, UserSettings, UserStats } from '../../types';
+import type { ActiveTab, CEFRLevel, UserSettings, UserStats } from '../../types';
 import { Button3D } from '../common/Button3D';
 
 interface DashboardTabProps {
@@ -22,9 +24,12 @@ interface DashboardTabProps {
   stats: UserStats;
   vocabCount: number;
   dueVocabCount: number;
+  completedGrammarCount: number;
+  suggestedLevel?: CEFRLevel | null;
+  onApplySuggestedLevel: (level: CEFRLevel) => void;
   onNavigate: (tab: ActiveTab, subAction?: string) => void;
   onOpenSettings: () => void;
-  onOpenLevelTest: () => void;
+  onOpenLevelPicker: () => void;
 }
 
 const WEEKDAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -54,15 +59,22 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   stats,
   vocabCount,
   dueVocabCount,
+  completedGrammarCount,
+  suggestedLevel,
+  onApplySuggestedLevel,
   onNavigate,
   onOpenSettings,
-  onOpenLevelTest,
+  onOpenLevelPicker,
 }) => {
+  const [nudgeDismissed, setNudgeDismissed] = useState(false);
+
   const levelMeta = getLevelMeta(settings.level);
   const dailyPct = Math.min(100, Math.round((stats.todayXP / settings.dailyGoalXP) * 100));
   const goalReached = stats.todayXP >= settings.dailyGoalXP;
   const weekDays = getCurrentWeekDays();
   const hasApiKey = Boolean(settings.apiKey.trim());
+
+  const showLevelNudge = Boolean(suggestedLevel && suggestedLevel !== settings.level && !nudgeDismissed);
 
   // Dynamic smart quick-study suggestion
   const quickAction = (() => {
@@ -75,6 +87,17 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         emoji: '🃏',
         tab: 'vocab' as ActiveTab,
         sub: 'flashcards',
+      };
+    }
+    if (completedGrammarCount < 1) {
+      return {
+        badge: `Ngữ pháp chuẩn ${settings.level} · 0 token`,
+        title: 'Nắm nhanh 1 chủ điểm Ngữ pháp cốt lõi',
+        desc: 'Đọc công thức, mẹo nhớ & bẫy người Việt hay gặp — không tốn token API!',
+        cta: 'Học nhanh Ngữ pháp',
+        emoji: '📘',
+        tab: 'grammar' as ActiveTab,
+        sub: undefined,
       };
     }
     if (stats.speakingTurns < 2) {
@@ -130,6 +153,39 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
       )}
 
+      {/* Adaptive Level Nudge based on real writing performance (0 extra tokens!) */}
+      {showLevelNudge && suggestedLevel && (
+        <div className="p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-200 flex items-center justify-between gap-2.5 text-xs">
+          <div className="flex items-start gap-2">
+            <TrendingUp className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+            <p className="font-semibold text-sky-950">
+              Bài viết gần nhất của bạn được ước lượng ở mức{' '}
+              <strong className="text-sky-700">{suggestedLevel}</strong>. Muốn chuyển sang{' '}
+              <strong>{suggestedLevel}</strong> không?
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setNudgeDismissed(true)}
+              className="px-2 py-1 text-[11px] font-bold text-slate-500 hover:text-slate-700 cursor-pointer"
+            >
+              Để sau
+            </button>
+            <Button3D
+              variant="sky"
+              size="sm"
+              onClick={() => {
+                onApplySuggestedLevel(suggestedLevel);
+                setNudgeDismissed(true);
+              }}
+            >
+              Đổi {suggestedLevel}
+            </Button3D>
+          </div>
+        </div>
+      )}
+
       {/* Daily Goal Card */}
       <section className="duo-card p-5 space-y-3.5 relative overflow-hidden">
         <div className="flex items-start justify-between gap-3">
@@ -145,7 +201,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               Trình độ hiện tại:{' '}
               <button
                 type="button"
-                onClick={onOpenLevelTest}
+                onClick={onOpenLevelPicker}
                 className="text-emerald-600 font-extrabold underline cursor-pointer"
               >
                 {settings.level} · {levelMeta.nameVi}
@@ -260,9 +316,30 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {/* Core Modules Shortcut Grid */}
       <section className="space-y-2.5">
         <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 px-1">
-          4 Kỹ năng cùng Gia sư AI
+          Luyện toàn diện cùng Stupid English
         </h3>
         <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate('grammar')}
+            className="duo-card p-4 text-left hover:border-teal-300 transition-all active:translate-y-0.5 cursor-pointer space-y-2"
+          >
+            <div className="flex items-center justify-between">
+              <div className="w-10 h-10 rounded-2xl bg-teal-100 text-teal-600 flex items-center justify-center">
+                <GraduationCap className="w-5 h-5" />
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-extrabold">
+                {completedGrammarCount}/{GRAMMAR_TOPICS.length}
+              </span>
+            </div>
+            <div>
+              <p className="font-extrabold text-slate-800 text-sm">Học Ngữ pháp</p>
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                Lý thuyết offline & bài tập AI
+              </p>
+            </div>
+          </button>
+
           <button
             type="button"
             onClick={() => onNavigate('speaking')}
@@ -274,7 +351,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <div>
               <p className="font-extrabold text-slate-800 text-sm">Luyện nói & Phát âm</p>
               <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                Nhập vai tình huống & chấm audio AI
+                Nhập vai & chấm audio AI
               </p>
             </div>
           </button>
@@ -290,14 +367,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <div>
               <p className="font-extrabold text-slate-800 text-sm">Chấm & Nâng viết</p>
               <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                Sửa lỗi chi tiết & nâng Band IELTS
+                Sửa lỗi chi tiết & nâng Band
               </p>
             </div>
           </button>
 
           <button
             type="button"
-            onClick={() => onNavigate('vocab', 'flashcards')}
+            onClick={() => onNavigate('vocab', 'deck')}
             className="duo-card p-4 text-left hover:border-amber-300 transition-all active:translate-y-0.5 cursor-pointer space-y-2"
           >
             <div className="flex items-center justify-between">
@@ -311,25 +388,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               )}
             </div>
             <div>
-              <p className="font-extrabold text-slate-800 text-sm">Flashcard 3D</p>
+              <p className="font-extrabold text-slate-800 text-sm">Từ vựng & Quét ảnh</p>
               <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                {vocabCount} từ đang học · Lặp lại SRS
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenLevelTest}
-            className="duo-card p-4 text-left hover:border-emerald-300 transition-all active:translate-y-0.5 cursor-pointer space-y-2"
-          >
-            <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
-              <Trophy className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-extrabold text-slate-800 text-sm">Test trình độ AI</p>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                5 câu đánh giá chuẩn A1–C2
+                {vocabCount} từ · Flashcard 3D · Camera
               </p>
             </div>
           </button>

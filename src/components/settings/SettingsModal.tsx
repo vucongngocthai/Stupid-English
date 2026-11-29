@@ -25,7 +25,7 @@ interface SettingsModalProps {
   settings: UserSettings;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
-  onOpenPlacementTest: () => void;
+  onOpenLevelPicker: () => void;
   onResetProgress: (keepApiKey: boolean) => void;
 }
 
@@ -41,7 +41,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   onClose,
   onUpdateSettings,
-  onOpenPlacementTest,
+  onOpenLevelPicker,
   onResetProgress,
 }) => {
   const [apiKey, setApiKey] = useState(settings.apiKey);
@@ -142,7 +142,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
             <span className="text-[10px] font-extrabold bg-white px-2 py-1 rounded-xl text-emerald-800 border border-emerald-200 shrink-0">
-              v1.2 PWA
+              v2.0 PWA
             </span>
           </section>
 
@@ -268,11 +268,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="button"
                 onClick={() => {
                   onClose();
-                  onOpenPlacementTest();
+                  onOpenLevelPicker();
                 }}
                 className="text-xs font-extrabold text-sky-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" /> Test nhanh 5 câu AI
+                <Sparkles className="w-3.5 h-3.5" /> Xem câu ví dụ mẫu
               </button>
             </div>
 

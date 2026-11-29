@@ -34,8 +34,9 @@
 
 ---
 
-## ✨ 4 Tính năng cốt lõi
-- **Trang chủ (Dashboard):** Mục tiêu XP hàng ngày, lịch sử Streak cả tuần, nút **Học nhanh** gợi ý bài tiếp theo.
-- **Luyện nói & Phát âm AI (Speaking):** Nhập vai các tình huống thực tế (Gọi đồ uống, Phỏng vấn xin việc, IELTS Speaking, Du lịch, hoặc tự nhập chủ đề). Ghi âm gửi trực tiếp lên Gemini chấm điểm phát âm, ngữ điệu, độ trôi chảy & gợi ý cách nói tự nhiên hơn.
+## ✨ 5 Tính năng cốt lõi (v2.0)
+- **Trang chủ (Dashboard):** Mục tiêu XP hàng ngày, lịch sử Streak cả tuần, gợi ý nâng/hạ trình độ thông minh theo kết quả thực tế, và nút **Học nhanh**.
+- **Ngữ pháp không quạu (Grammar — Offline 0 token + AI Quiz):** Kho 18 chủ điểm ngữ pháp cốt lõi A1–C2 có sẵn công thức, mẹo nhớ, **bẫy người Việt hay dính** và ví dụ nghe phát âm (đọc 0 token), kèm nút **Luyện 5 câu AI** & **Hỏi nhanh Gia sư**.
+- **Luyện nói & Phát âm AI (Speaking):** Nhập vai 5 tình huống + tự nhập chủ đề; giữ nguyên câu gợi ý để đọc theo lúc ghi âm; thanh đo sóng âm mic live; Gemini chấm điểm phát âm tối ưu cho giọng Việt và chế độ Nói nhanh (STT) cho phép dừng & sửa trước khi gửi.
 - **Chấm & Nâng cấp bài viết (Writing Coach):** Chọn chế độ Giao tiếp / IELTS / Học thuật; AI chấm điểm ước lượng, chỉ rõ từng lỗi sai bằng tiếng Việt và viết lại phiên bản nâng Band có tô sáng điểm cải thiện.
-- **Từ vựng, Flashcard 3D & Bài tập AI:** Lưu từ 1 chạm từ Speaking/Writing (tự điền IPA, nghĩa, ví dụ), ôn thẻ lật 3D theo phương pháp lặp lại ngắt quãng (SRS) và tạo bài tập trắc nghiệm/điền từ 5 câu bằng AI.
+- **Từ vựng, Quét ảnh Vision, Flashcard 3D & Bài tập AI:** Chụp ảnh / tải ảnh (tự nén 800px tiết kiệm token) lấy ngay 5–8 từ kèm IPA, nghĩa, ví dụ trong 1 lượt gọi AI; ôn thẻ lật 3D theo lặp lại ngắt quãng (SRS) và tạo bài tập trắc nghiệm 5 câu.

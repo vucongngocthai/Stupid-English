@@ -19,7 +19,6 @@ interface OnboardingModalProps {
   isOpen: boolean;
   settings: UserSettings;
   onComplete: (patch: Partial<UserSettings>) => void;
-  onStartPlacementTest: (apiKey: string, model: string) => void;
   onSkipPreview: () => void;
 }
 
@@ -27,7 +26,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   isOpen,
   settings,
   onComplete,
-  onStartPlacementTest,
   onSkipPreview,
 }) => {
   const [step, setStep] = useState<1 | 2>(1);
@@ -114,7 +112,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           <div className="flex items-center justify-between">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold">
               <Sparkles className="w-3.5 h-3.5 fill-amber-300 text-amber-200" />
-              Bước {step}/2 · v1.2
+              Bước {step}/2 · v2.0
             </div>
             <span className="text-xs font-extrabold text-emerald-100 bg-black/15 px-2.5 py-0.5 rounded-full">
               crafted by vucongngocthai
@@ -132,7 +130,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <p className="text-xs text-emerald-50 font-medium">
                 {step === 1
                   ? 'Học tiếng Anh không quạu · Kết nối Gemini AI miễn phí'
-                  : 'Chọn trình độ thích ứng A1 – C2 của bạn'}
+                  : 'Chọn mức tiếng Anh khớp nhất với bạn (đổi lúc nào cũng được)'}
               </p>
             </div>
           </div>
@@ -294,43 +292,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             </>
           ) : (
             <>
-              {/* Quick 5-question AI Placement Test Card */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 to-emerald-50 border-2 border-sky-200 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-sky-700 uppercase tracking-wide">
-                    Khuyên dùng · 1 phút
-                  </span>
-                  <span className="text-xs font-extrabold text-amber-600">+20 XP ⚡</span>
-                </div>
-                <p className="text-sm font-extrabold text-slate-800">
-                  Không chắc trình độ của mình ở đâu?
-                </p>
-                <p className="text-xs text-slate-600">
-                  Làm nhanh bài test 5 câu do Gemini tự tạo để AI định chuẩn trình độ A1–C2 cho bạn!
-                </p>
-                <Button3D
-                  variant="sky"
-                  size="md"
-                  fullWidth
-                  onClick={() => {
-                    onComplete({ apiKey: apiKey.trim(), model, onboardingDone: true });
-                    onStartPlacementTest(apiKey.trim(), model);
-                  }}
-                >
-                  <Sparkles className="w-4 h-4" />
-                  Làm bài test nhanh 5 câu với AI
-                </Button3D>
-              </div>
+              <p className="text-xs text-slate-600 font-semibold leading-relaxed bg-sky-50 border-2 border-sky-100 p-3 rounded-2xl">
+                💡 Đọc nhanh câu ví dụ ở mỗi mức để chọn đúng trình độ bạn thấy vừa sức (AI sẽ tự điều chỉnh độ khó và gợi ý nâng trình khi bạn tiến bộ!).
+              </p>
 
-              <div className="relative flex items-center justify-center my-1">
-                <div className="border-t border-slate-200 w-full" />
-                <span className="bg-white px-3 text-[11px] font-bold text-slate-400 whitespace-nowrap">
-                  Hoặc tự chọn trình độ
-                </span>
-                <div className="border-t border-slate-200 w-full" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-2.5">
                 {CEFR_LEVELS.map((lvl) => {
                   const active = selectedLevel === lvl.code;
                   return (
@@ -338,20 +304,25 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                       key={lvl.code}
                       type="button"
                       onClick={() => setSelectedLevel(lvl.code)}
-                      className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                      className={`w-full p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer space-y-1.5 ${
                         active
                           ? 'bg-emerald-50 border-emerald-500 shadow-[0_3px_0_0_#10b981]'
                           : 'bg-white border-slate-200 hover:border-slate-300'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className={`text-base font-black ${active ? 'text-emerald-700' : 'text-slate-800'}`}>
-                          {lvl.code}
-                        </span>
-                        {active && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className={`px-2 py-0.5 rounded-lg border text-xs font-black ${lvl.badgeBg}`}>
+                            {lvl.code}
+                          </span>
+                          <span className="text-sm font-extrabold text-slate-800">{lvl.nameVi}</span>
+                        </div>
+                        {active && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
                       </div>
-                      <p className="text-xs font-bold text-slate-700 mt-0.5">{lvl.nameVi}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{lvl.tagline}</p>
+                      <p className="text-[11px] text-slate-600 font-medium">{lvl.canDoVi}</p>
+                      <p className="text-[11px] italic text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-100">
+                        Ví dụ: "{lvl.sampleSentenceEn}"
+                      </p>
                     </button>
                   );
                 })}

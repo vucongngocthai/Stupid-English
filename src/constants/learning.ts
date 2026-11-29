@@ -38,14 +38,20 @@ export const CEFR_LEVELS: {
   code: CEFRLevel;
   nameVi: string;
   tagline: string;
+  canDoVi: string;
+  sampleSentenceEn: string;
+  sampleSentenceVi: string;
   color: string;
   badgeBg: string;
   guidanceEn: string;
 }[] = [
   {
     code: 'A1',
-    nameVi: 'Sơ cấp (Beginner)',
-    tagline: 'Giao tiếp cơ bản, câu ngắn đơn giản',
+    nameVi: 'Sơ cấp (Mất gốc)',
+    tagline: 'Giới thiệu bản thân, câu ngắn đơn giản',
+    canDoVi: 'Mới bắt đầu hoặc quên gần hết, cần câu cực ngắn và từ vựng thông dụng nhất.',
+    sampleSentenceEn: 'Hi! My name is Lan. I like coffee and music.',
+    sampleSentenceVi: 'Chào! Tên mình là Lan. Mình thích cà phê và âm nhạc.',
     color: 'text-emerald-700',
     badgeBg: 'bg-emerald-100 text-emerald-800 border-emerald-300',
     guidanceEn:
@@ -53,8 +59,11 @@ export const CEFR_LEVELS: {
   },
   {
     code: 'A2',
-    nameVi: 'Tiền trung cấp (Elementary)',
-    tagline: 'Chủ đề quen thuộc, mua sắm, du lịch',
+    nameVi: 'Tiền trung cấp',
+    tagline: 'Mua sắm, du lịch, kể chuyện hàng ngày',
+    canDoVi: 'Hiểu được câu giao tiếp quen thuộc, bắt đầu ghép câu quá khứ và tương lai đơn giản.',
+    sampleSentenceEn: 'Yesterday I went to a cozy cafe near my house and ordered an iced latte.',
+    sampleSentenceVi: 'Hôm qua mình ghé một quán cà phê ấm cúng gần nhà và gọi một ly latte đá.',
     color: 'text-teal-700',
     badgeBg: 'bg-teal-100 text-teal-800 border-teal-300',
     guidanceEn:
@@ -62,8 +71,11 @@ export const CEFR_LEVELS: {
   },
   {
     code: 'B1',
-    nameVi: 'Trung cấp (Intermediate)',
+    nameVi: 'Trung cấp',
     tagline: 'Tự tin trao đổi công việc, cuộc sống',
+    canDoVi: 'Đọc hiểu báo chí/video cơ bản, tự diễn đạt quan điểm nhưng đôi khi còn bí từ hoặc dịch từng chữ.',
+    sampleSentenceEn: 'Even though remote work saves commuting time, I still miss chatting with coworkers.',
+    sampleSentenceVi: 'Dù làm việc từ xa tiết kiệm thời gian đi lại, mình vẫn nhớ những lúc trò chuyện với đồng nghiệp.',
     color: 'text-sky-700',
     badgeBg: 'bg-sky-100 text-sky-800 border-sky-300',
     guidanceEn:
@@ -71,8 +83,11 @@ export const CEFR_LEVELS: {
   },
   {
     code: 'B2',
-    nameVi: 'Trung cao cấp (Upper-Int)',
+    nameVi: 'Trung cao cấp',
     tagline: 'Thảo luận sâu, IELTS 6.0–6.5+',
+    canDoVi: 'Giao tiếp trôi chảy hầu hết chủ đề, muốn nâng cấp collocation tự nhiên và viết mạch lạc hơn.',
+    sampleSentenceEn: 'Consistent exposure to authentic English tends to outweigh rote memorization in the long run.',
+    sampleSentenceVi: 'Tiếp xúc đều đặn với tiếng Anh thực tế thường hiệu quả hơn học vẹt về lâu dài.',
     color: 'text-blue-700',
     badgeBg: 'bg-blue-100 text-blue-800 border-blue-300',
     guidanceEn:
@@ -80,8 +95,11 @@ export const CEFR_LEVELS: {
   },
   {
     code: 'C1',
-    nameVi: 'Cao cấp (Advanced)',
+    nameVi: 'Cao cấp',
     tagline: 'Diễn đạt linh hoạt, học thuật, IELTS 7.5+',
+    canDoVi: 'Dùng tiếng Anh tự tin trong công việc/học thuật, muốn trau chuốt sắc thái tinh tế và ngữ điệu.',
+    sampleSentenceEn: 'Had policymakers anticipated the shift sooner, the transition would have been far less disruptive.',
+    sampleSentenceVi: 'Giá như nhà hoạch định dự đoán sự dịch chuyển sớm hơn, quá trình chuyển đổi đã ít xáo trộn hơn nhiều.',
     color: 'text-violet-700',
     badgeBg: 'bg-violet-100 text-violet-800 border-violet-300',
     guidanceEn:
@@ -89,8 +107,11 @@ export const CEFR_LEVELS: {
   },
   {
     code: 'C2',
-    nameVi: 'Thành thạo (Proficiency)',
-    tagline: 'Tự nhiên như người bản xứ',
+    nameVi: 'Thành thạo',
+    tagline: 'Tự nhiên như người bản xứ (IELTS 8.5+)',
+    canDoVi: 'Hiểu trọn sắc thái ẩn ý, hài hước và văn phong chuyên sâu; muốn thử thách bản thân ở đỉnh cao.',
+    sampleSentenceEn: 'Rarely does a seemingly trivial habit yield such compounding returns in linguistic intuition.',
+    sampleSentenceVi: 'Hiếm có thói quen tưởng chừng nhỏ nhặt nào lại mang đến hiệu quả cộng hưởng lớn đến vậy cho trực giác ngôn ngữ.',
     color: 'text-amber-700',
     badgeBg: 'bg-amber-100 text-amber-800 border-amber-300',
     guidanceEn:

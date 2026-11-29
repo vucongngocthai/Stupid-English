@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { SPEAKING_SCENARIOS } from '../../constants/learning';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
-import { useSpeechRecognition } from '../../hooks/useSpeechRecognition';
+import { useSpeechRecognition, type SpeechLang } from '../../hooks/useSpeechRecognition';
 import { useTextToSpeech } from '../../hooks/useTextToSpeech';
 import {
   speakingTurnAudio,
@@ -49,6 +49,8 @@ const SCENARIO_COLORS: Record<SpeakingScenario['color'], string> = {
   rose: 'bg-rose-50 border-rose-200 hover:border-rose-400',
 };
 
+const VOLUME_BARS = [0.45, 0.75, 1, 0.85, 0.65, 0.95, 0.55];
+
 export const SpeakingTab: React.FC<SpeakingTabProps> = ({
   settings,
   initialScenarioId,
@@ -66,6 +68,7 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [shownTranslations, setShownTranslations] = useState<Record<string, boolean>>({});
   const [latestHints, setLatestHints] = useState<string[]>([]);
+  const [speechLang, setSpeechLang] = useState<SpeechLang>('en-US');
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -151,6 +154,9 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
     const content = (overrideText ?? textInput).trim();
     if (!content || !activeScenario || loading) return;
 
+    if (stt.isListening) {
+      stt.stopListening();
+    }
     setError(null);
     setTextInput('');
     tts.stop();
@@ -225,6 +231,7 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
         messages,
         audio.base64,
         audio.mimeType,
+        latestHints,
       );
 
       const userMsg: SpeakingMessage = {
@@ -274,11 +281,10 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
       return;
     }
 
-    stt.startListening((finalText) => {
-      if (finalText.trim()) {
-        void handleSendText(finalText.trim());
-      }
-    });
+    // Stream live transcript into textInput so the user can pause, review/edit, then hit Send
+    stt.startListening((liveText) => {
+      setTextInput(liveText);
+    }, speechLang);
   };
 
   const toggleTranslation = (id: string) => {
@@ -298,7 +304,7 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
           </div>
           <h1 className="text-2xl font-black text-slate-800">Chọn tình huống nhập vai 🎙️</h1>
           <p className="text-xs text-slate-500 font-medium leading-relaxed">
-            Ghi âm giọng nói để Gemini AI nghe trực tiếp, <strong>chấm điểm phát âm & ngữ điệu</strong>, và sửa cách diễn đạt tự nhiên hơn.
+            Dùng <strong>Ghi âm chấm phát âm</strong> để Gemini nghe trực tiếp giọng Việt cực chuẩn, chấm điểm ngữ điệu & sửa cách nói tự nhiên.
           </p>
         </div>
 
@@ -639,52 +645,125 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
         <div ref={bottomRef} />
       </div>
 
-      {/* Quick Reply Hints */}
-      {latestHints.length > 0 && !loading && !recorder.isRecording && (
-        <div className="flex items-center gap-1.5 overflow-x-auto py-1.5 shrink-0 no-scrollbar">
-          <span className="text-[10px] font-extrabold text-slate-400 uppercase shrink-0">Gợi ý:</span>
-          {latestHints.map((hint, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => setTextInput(hint)}
-              className="text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2.5 py-1 rounded-xl whitespace-nowrap cursor-pointer shrink-0"
-            >
-              "{hint}"
-            </button>
-          ))}
+      {/* Quick Reply Hints — ALWAYS visible (including while recording or speaking!) */}
+      {latestHints.length > 0 && !loading && (
+        <div
+          className={`shrink-0 transition-all ${
+            recorder.isRecording || stt.isListening
+              ? 'mb-2 p-2.5 rounded-2xl bg-sky-50 border-2 border-sky-200 space-y-1.5'
+              : 'py-1.5 space-y-1'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-extrabold text-sky-700 uppercase tracking-wide">
+              {recorder.isRecording || stt.isListening
+                ? '📖 Câu gợi ý (nhìn để đọc theo):'
+                : '💡 Gợi ý trả lời (chạm để điền hoặc nghe mẫu):'}
+            </span>
+          </div>
+
+          <div
+            className={
+              recorder.isRecording || stt.isListening
+                ? 'flex flex-col gap-1.5'
+                : 'flex items-center gap-1.5 overflow-x-auto pb-0.5'
+            }
+          >
+            {latestHints.map((hint, idx) => (
+              <div
+                key={idx}
+                className={`inline-flex items-center gap-1 bg-white border border-sky-200 rounded-xl px-2.5 py-1.5 ${
+                  recorder.isRecording || stt.isListening ? 'w-full justify-between' : 'shrink-0'
+                }`}
+              >
+                <button
+                  type="button"
+                  disabled={recorder.isRecording}
+                  onClick={() => setTextInput(hint)}
+                  className={`text-xs font-bold text-sky-900 text-left cursor-pointer disabled:cursor-default ${
+                    recorder.isRecording || stt.isListening ? 'leading-snug' : 'whitespace-nowrap'
+                  }`}
+                >
+                  "{hint}"
+                </button>
+                {!recorder.isRecording && !stt.isListening && (
+                  <button
+                    type="button"
+                    onClick={() => tts.speak(hint, `hint-${idx}`, 0.9)}
+                    className="w-6 h-6 rounded-lg bg-sky-50 text-sky-600 hover:bg-sky-100 flex items-center justify-center shrink-0 cursor-pointer"
+                    title="Nghe đọc mẫu câu gợi ý"
+                  >
+                    <Volume2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
-      {/* Live Speech-to-Text interim transcript preview */}
+      {/* Live Speech-to-Text continuous status banner */}
       {stt.isListening && (
         <div className="mb-2 px-3.5 py-2 rounded-2xl bg-sky-50 border-2 border-sky-300 text-xs font-bold text-sky-800 flex items-center justify-between gap-2 shrink-0">
-          <span className="flex items-center gap-2 truncate">
+          <div className="flex items-center gap-2 min-w-0">
             <span className="w-2.5 h-2.5 rounded-full bg-sky-500 animate-ping shrink-0" />
-            {stt.transcript || 'Đang nghe giọng tiếng Anh của bạn...'}
-          </span>
-          <button
-            type="button"
-            onClick={stt.stopListening}
-            className="text-sky-700 underline font-extrabold shrink-0 cursor-pointer"
-          >
-            Xong
-          </button>
+            <span className="truncate">
+              Đang nghe liên tục ({speechLang === 'en-US' ? 'Mỹ' : 'Anh'}) · Cứ nghĩ từ thoải mái rồi bấm Dừng & Gửi
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const nextLang: SpeechLang = speechLang === 'en-US' ? 'en-GB' : 'en-US';
+                setSpeechLang(nextLang);
+                stt.stopListening();
+                window.setTimeout(() => {
+                  stt.startListening((live) => setTextInput(live), nextLang);
+                }, 120);
+              }}
+              className="px-2 py-0.5 rounded-lg bg-white border border-sky-200 text-[10px] font-extrabold text-sky-700 cursor-pointer"
+              title="Đổi giọng nhận diện Mỹ / Anh"
+            >
+              {speechLang === 'en-US' ? '🇺🇸 US' : '🇬🇧 UK'}
+            </button>
+            <button
+              type="button"
+              onClick={stt.stopListening}
+              className="text-sky-700 underline font-extrabold cursor-pointer"
+            >
+              Dừng
+            </button>
+          </div>
         </div>
       )}
 
       {/* Input & Voice Action Dock */}
       <div className="pt-2 border-t-2 border-slate-100 space-y-2 shrink-0 bg-slate-50">
         {recorder.isRecording ? (
-          <div className="flex items-center gap-2 bg-rose-50 border-2 border-rose-300 p-2.5 rounded-2xl">
-            <div className="relative flex items-center justify-center w-9 h-9 shrink-0">
-              <span className="absolute inset-0 rounded-full bg-rose-400 animate-pulse-ring" />
-              <span className="relative w-3.5 h-3.5 rounded-full bg-rose-500" />
+          <div className="flex items-center gap-2.5 bg-rose-50 border-2 border-rose-300 p-2.5 rounded-2xl">
+            {/* Live Mic Volume Bars */}
+            <div className="flex items-end gap-0.5 h-7 px-1 shrink-0" aria-label="Mức âm lượng micro">
+              {VOLUME_BARS.map((weight, i) => {
+                const barHeight = Math.max(20, Math.min(100, Math.round(recorder.audioLevel * weight + 15)));
+                return (
+                  <span
+                    key={i}
+                    className="w-1 rounded-full bg-rose-500 transition-all duration-75"
+                    style={{ height: `${barHeight}%` }}
+                  />
+                );
+              })}
             </div>
+
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-extrabold text-rose-700">Đang ghi âm chấm phát âm...</p>
-              <p className="text-[11px] font-bold text-rose-500">
-                0:{String(recorder.durationSec).padStart(2, '0')} · Nói rõ bằng tiếng Anh
+              <p className="text-xs font-extrabold text-rose-700">
+                Đang ghi âm · 0:{String(recorder.durationSec).padStart(2, '0')}
+              </p>
+              <p className="text-[11px] font-bold text-rose-500 truncate">
+                {recorder.durationSec >= 2 && recorder.audioLevel < 6
+                  ? 'Âm thanh hơi nhỏ — nói gần mic hơn chút nhé!'
+                  : 'Nói rõ chữ cuối · Bấm Gửi AI khi xong'}
               </p>
             </div>
             <button
@@ -720,12 +799,12 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
               className="text-xs sm:text-sm"
             >
               <Mic className="w-4 h-4 shrink-0" />
-              <span>{stt.isListening ? 'Dừng nhận diện' : 'Nói nhanh (STT)'}</span>
+              <span>{stt.isListening ? 'Dừng nói (STT)' : 'Nói nhanh (STT)'}</span>
             </Button3D>
           </div>
         )}
 
-        {/* Text Fallback Input */}
+        {/* Text Fallback & STT Review/Edit Input */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -738,7 +817,11 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
             value={textInput}
             onChange={(e) => setTextInput(e.target.value)}
             disabled={loading || recorder.isRecording}
-            placeholder="Hoặc gõ câu trả lời tiếng Anh tại đây..."
+            placeholder={
+              stt.isListening
+                ? 'Chữ đang hiện ra đây — bạn sửa lại rồi bấm Gửi...'
+                : 'Gõ hoặc sửa câu trả lời tiếng Anh rồi bấm Gửi...'
+            }
             className="flex-1 px-4 py-2.5 rounded-2xl border-2 border-slate-200 bg-white focus:border-emerald-500 focus:outline-none text-sm font-semibold"
           />
           <button

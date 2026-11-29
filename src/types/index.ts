@@ -1,6 +1,6 @@
 export type CEFRLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
-export type ActiveTab = 'home' | 'speaking' | 'writing' | 'vocab';
+export type ActiveTab = 'home' | 'grammar' | 'speaking' | 'writing' | 'vocab';
 
 export type WritingMode = 'casual' | 'ielts' | 'academic';
 
@@ -28,22 +28,40 @@ export interface UserStats {
   quizzesCompleted: number;
 }
 
-export interface PlacementQuestion {
+export interface GrammarExample {
+  en: string;
+  vi: string;
+}
+
+export interface GrammarTopic {
+  id: string;
+  level: CEFRLevel;
+  titleVi: string;
+  titleEn: string;
+  emoji: string;
+  summaryVi: string;
+  formula: {
+    positive: string;
+    negative: string;
+    question: string;
+  };
+  whenToUseVi: string[];
+  memoryTipVi: string;
+  commonMistake: {
+    wrong: string;
+    right: string;
+    whyVi: string;
+  };
+  examples: GrammarExample[];
+}
+
+export interface GrammarQuestion {
   id: number;
-  levelTag: CEFRLevel;
-  question: string;
+  type: 'multiple-choice' | 'find-error';
+  prompt: string;
   options: string[];
   correctIndex: number;
   explanationVi: string;
-}
-
-export interface PlacementResult {
-  recommendedLevel: CEFRLevel;
-  score: number;
-  total: number;
-  summaryVi: string;
-  strengthsVi: string[];
-  focusAreasVi: string[];
 }
 
 export interface SpeakingScenario {
@@ -126,7 +144,7 @@ export interface VocabCard {
   exampleEn: string;
   exampleVi: string;
   level: CEFRLevel;
-  source: 'manual' | 'speaking' | 'writing' | 'starter';
+  source: 'manual' | 'speaking' | 'writing' | 'image' | 'starter';
   createdAt: number;
   // Simple Spaced Repetition fields
   repetitions: number;
@@ -134,6 +152,21 @@ export interface VocabCard {
   easeFactor: number;
   nextReviewAt: number; // timestamp ms
   lastRating?: SRSRating;
+}
+
+export interface ExtractedVocabItem {
+  word: string;
+  partOfSpeech: string;
+  ipa: string;
+  meaningVi: string;
+  exampleEn: string;
+  exampleVi: string;
+}
+
+export interface ImageVocabResult {
+  sceneSummaryEn: string;
+  sceneSummaryVi: string;
+  items: ExtractedVocabItem[];
 }
 
 export interface QuizQuestion {

@@ -4,6 +4,7 @@ import { STARTER_VOCAB } from '../constants/learning';
 import { enrichVocabulary } from '../services/gemini';
 import type {
   CelebrationToast,
+  ExtractedVocabItem,
   SRSRating,
   UserSettings,
   UserStats,
@@ -65,6 +66,7 @@ export function useAppState() {
   const [rawStats, setRawStats] = useLocalStorage<UserStats>('lingospark_stats_v1', DEFAULT_STATS);
   const [vocab, setVocab] = useLocalStorage<VocabCard[]>('lingospark_vocab_v1', STARTER_VOCAB);
   const [writingHistory, setWritingHistory] = useLocalStorage<WritingEvaluation[]>('lingospark_writing_v1', []);
+  const [completedGrammarIds, setCompletedGrammarIds] = useLocalStorage<string[]>('lingospark_grammar_v1', []);
   const [toast, setToast] = useState<CelebrationToast | null>(null);
 
   const todayKey = getLocalDateKey();
@@ -201,6 +203,63 @@ export function useAppState() {
     [setVocab],
   );
 
+  const addBulkVocabCards = useCallback(
+    (
+      items: ExtractedVocabItem[],
+      source: VocabCard['source'],
+    ): { addedCount: number; skippedCount: number } => {
+      const existing = new Set(vocab.map((c) => c.word.trim().toLowerCase()));
+      const now = Date.now();
+      const toAdd: VocabCard[] = [];
+      let skippedCount = 0;
+
+      for (const item of items) {
+        const key = item.word.trim().toLowerCase();
+        if (!key || existing.has(key)) {
+          skippedCount += 1;
+          continue;
+        }
+        existing.add(key);
+        toAdd.push({
+          id: `vocab-${now}-${Math.random().toString(36).slice(2, 7)}`,
+          word: item.word.trim(),
+          partOfSpeech: item.partOfSpeech,
+          ipa: item.ipa,
+          meaningVi: item.meaningVi,
+          exampleEn: item.exampleEn,
+          exampleVi: item.exampleVi,
+          level: settings.level,
+          source,
+          createdAt: now,
+          repetitions: 0,
+          intervalDays: 0,
+          easeFactor: 2.5,
+          nextReviewAt: now,
+        });
+      }
+
+      if (toAdd.length > 0) {
+        setVocab((prev) => [...toAdd, ...prev]);
+        const xp = Math.min(25, toAdd.length * 5);
+        awardXP(
+          xp,
+          toAdd.length === 1 ? `Đã lưu "${toAdd[0].word}"!` : `Đã lưu ${toAdd.length} từ từ ảnh!`,
+          { celebrate: toAdd.length >= 3 },
+        );
+      }
+
+      return { addedCount: toAdd.length, skippedCount };
+    },
+    [awardXP, setVocab, settings.level, vocab],
+  );
+
+  const markGrammarCompleted = useCallback(
+    (topicId: string) => {
+      setCompletedGrammarIds((prev) => (prev.includes(topicId) ? prev : [...prev, topicId]));
+    },
+    [setCompletedGrammarIds],
+  );
+
   const saveWordWithAI = useCallback(
     async (
       word: string,
@@ -327,11 +386,12 @@ export function useAppState() {
       setRawStats(DEFAULT_STATS);
       setVocab(STARTER_VOCAB);
       setWritingHistory([]);
+      setCompletedGrammarIds([]);
       if (!keepApiKey) {
         setSettings(DEFAULT_SETTINGS);
       }
     },
-    [setRawStats, setSettings, setVocab, setWritingHistory],
+    [setCompletedGrammarIds, setRawStats, setSettings, setVocab, setWritingHistory],
   );
 
   const dueVocabCount = useMemo(() => {
@@ -349,12 +409,15 @@ export function useAppState() {
     dueVocabCount,
     hasWord,
     addVocabCard,
+    addBulkVocabCards,
     saveWordWithAI,
     deleteVocabCard,
     reviewVocabCard,
     writingHistory,
     addWritingEvaluation,
     clearWritingHistory,
+    completedGrammarIds,
+    markGrammarCompleted,
     resetProgress,
     toast,
   };
