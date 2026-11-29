@@ -14,6 +14,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { DEFAULT_CAT_NAME } from '../../constants/catCamp';
 import { SPEAKING_SCENARIOS } from '../../constants/learning';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
 import { useSpeechRecognition, type SpeechLang } from '../../hooks/useSpeechRecognition';
@@ -23,12 +24,22 @@ import {
   speakingTurnText,
   startSpeakingScenario,
 } from '../../services/gemini';
-import type { SpeakingMessage, SpeakingScenario, UserSettings, VocabCard } from '../../types';
+import type {
+  CatBreedId,
+  CatHatId,
+  SpeakingMessage,
+  SpeakingScenario,
+  UserSettings,
+  VocabCard,
+} from '../../types';
+import { CatMiniAvatar } from '../cat/CatSprite';
 import { Button3D } from '../common/Button3D';
 import { SaveWordButton } from '../common/SaveWordButton';
 
 interface SpeakingTabProps {
   settings: UserSettings;
+  catBreed: CatBreedId;
+  catHat: CatHatId;
   initialScenarioId?: string | null;
   onClearInitialScenario: () => void;
   hasWord: (word: string) => boolean;
@@ -53,6 +64,8 @@ const VOLUME_BARS = [0.45, 0.75, 1, 0.85, 0.65, 0.95, 0.55];
 
 export const SpeakingTab: React.FC<SpeakingTabProps> = ({
   settings,
+  catBreed,
+  catHat,
   initialScenarioId,
   onClearInitialScenario,
   hasWord,
@@ -179,6 +192,7 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
         activeScenario,
         messages,
         content,
+        { catName: settings.catName, sassLevel: settings.catSassLevel },
       );
 
       const aiMsg: SpeakingMessage = {
@@ -191,6 +205,7 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
         explanationVi: res.explanationVi,
         suggestedWords: res.suggestedWords,
         replyHints: res.replyHints,
+        catRoastVi: res.catRoastVi,
         createdAt: Date.now(),
       };
 
@@ -232,6 +247,7 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
         audio.base64,
         audio.mimeType,
         latestHints,
+        { catName: settings.catName, sassLevel: settings.catSassLevel },
       );
 
       const userMsg: SpeakingMessage = {
@@ -253,6 +269,7 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
         explanationVi: res.explanationVi,
         suggestedWords: res.suggestedWords,
         replyHints: res.replyHints,
+        catRoastVi: res.catRoastVi,
         createdAt: Date.now() + 1,
       };
 
@@ -612,6 +629,32 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
                   {msg.explanationVi && (
                     <p className="text-slate-600 font-medium leading-relaxed">{msg.explanationVi}</p>
                   )}
+                </div>
+              )}
+
+              {/* Sassy Cat Chef Quick Roast (~15 tokens!) */}
+              {isAI && msg.catRoastVi && (
+                <div className="w-[92%] rounded-2xl bg-[#FFF6E2] border-2 border-[#E3C794] px-3 py-2 flex items-center gap-2.5 text-xs">
+                  <CatMiniAvatar
+                    breed={catBreed}
+                    hat={catHat}
+                    mood={
+                      settings.catSassLevel === 'gentle'
+                        ? 'happy'
+                        : settings.catSassLevel === 'savage'
+                          ? 'scream'
+                          : 'sideeye'
+                    }
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-black text-[#8A5A2B] uppercase tracking-wide">
+                      🐾 {settings.catName || DEFAULT_CAT_NAME} cà khịa:
+                    </span>
+                    <p className="font-bold text-[#4A3425] leading-snug mt-0.5">
+                      “{msg.catRoastVi}”
+                    </p>
+                  </div>
                 </div>
               )}
 

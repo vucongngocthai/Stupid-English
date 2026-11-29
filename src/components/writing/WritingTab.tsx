@@ -15,15 +15,26 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
+import { DEFAULT_CAT_NAME } from '../../constants/catCamp';
 import { WRITING_MODES } from '../../constants/learning';
 import { useTextToSpeech } from '../../hooks/useTextToSpeech';
 import { evaluateWriting, generateWritingPrompt } from '../../services/gemini';
-import type { UserSettings, VocabCard, WritingEvaluation, WritingMode } from '../../types';
+import type {
+  CatBreedId,
+  CatHatId,
+  UserSettings,
+  VocabCard,
+  WritingEvaluation,
+  WritingMode,
+} from '../../types';
+import { CatMiniAvatar } from '../cat/CatSprite';
 import { Button3D } from '../common/Button3D';
 import { SaveWordButton } from '../common/SaveWordButton';
 
 interface WritingTabProps {
   settings: UserSettings;
+  catBreed: CatBreedId;
+  catHat: CatHatId;
   history: WritingEvaluation[];
   onSaveEvaluation: (evaluation: WritingEvaluation) => void;
   onClearHistory: () => void;
@@ -39,6 +50,8 @@ interface WritingTabProps {
 
 export const WritingTab: React.FC<WritingTabProps> = ({
   settings,
+  catBreed,
+  catHat,
   history,
   onSaveEvaluation,
   onClearHistory,
@@ -116,6 +129,7 @@ export const WritingTab: React.FC<WritingTabProps> = ({
         settings.level,
         mode,
         text.trim(),
+        { catName: settings.catName, sassLevel: settings.catSassLevel },
       );
 
       const fullEval: WritingEvaluation = {
@@ -385,6 +399,34 @@ export const WritingTab: React.FC<WritingTabProps> = ({
               </div>
             )}
           </section>
+
+          {/* Sassy Cat Chef Quick Roast (~15 tokens!) */}
+          {result.catRoastVi && (
+            <section className="rounded-2xl bg-[#FFF6E2] border-2 border-[#E3C794] shadow-[0_3px_0_0_#D8B77D] p-3.5 flex items-center gap-3 text-xs">
+              <CatMiniAvatar
+                breed={catBreed}
+                hat={catHat}
+                mood={
+                  settings.catSassLevel === 'gentle'
+                    ? 'happy'
+                    : result.numericScore >= 80
+                      ? 'huh'
+                      : result.numericScore < 55
+                        ? 'crying_thumb'
+                        : 'sideeye'
+                }
+                size="md"
+              />
+              <div className="min-w-0">
+                <p className="text-[10px] font-black text-[#8A5A2B] uppercase tracking-wider">
+                  🐾 {settings.catName || DEFAULT_CAT_NAME} chấm bài xong phán:
+                </p>
+                <p className="font-extrabold text-[#4A3425] text-[13px] leading-snug mt-0.5">
+                  “{result.catRoastVi}”
+                </p>
+              </div>
+            </section>
+          )}
 
           {/* Grammar & Vocabulary Error List */}
           <section className="duo-card p-4 space-y-3">

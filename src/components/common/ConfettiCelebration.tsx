@@ -14,12 +14,21 @@ export const ConfettiCelebration: React.FC<ConfettiCelebrationProps> = ({ toast 
       key={toast.id}
       className="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none animate-float-up w-max max-w-[calc(100vw-2rem)]"
     >
-      <div className="flex items-center gap-2 bg-amber-400 text-amber-950 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-full shadow-lg border-2 border-amber-500">
-        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white text-amber-500 shrink-0">
-          <Zap className="w-4 h-4 fill-amber-400" />
-        </span>
-        <span className="shrink-0">+{toast.xp} XP</span>
-        <span className="text-amber-900/80 font-bold truncate">· {toast.message}</span>
+      <div className="flex items-center gap-1.5 bg-[#F8CE6B] text-[#4A3425] font-black text-xs sm:text-sm px-3.5 py-2 rounded-full shadow-lg border-2 border-[#C89336]">
+        {toast.xp > 0 && (
+          <span className="inline-flex items-center gap-0.5 shrink-0">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#FFFDF7] text-[#D9822B]">
+              <Zap className="w-3.5 h-3.5 fill-[#F5C451]" />
+            </span>
+            <span>+{toast.xp} XP</span>
+          </span>
+        )}
+        {toast.fish && toast.fish > 0 && (
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FFFDF7]/85 text-[#5C4033] text-[11px] shrink-0">
+            +{toast.fish} 🐟
+          </span>
+        )}
+        <span className="text-[#5C4033] font-bold truncate">· {toast.message}</span>
       </div>
     </div>
   );

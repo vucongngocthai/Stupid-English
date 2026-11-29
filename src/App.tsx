@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ConfettiCelebration } from './components/common/ConfettiCelebration';
+import { CatWardrobeModal } from './components/cat/CatWardrobeModal';
 import { DashboardTab } from './components/dashboard/DashboardTab';
 import { GrammarTab } from './components/grammar/GrammarTab';
 import { BottomNav } from './components/layout/BottomNav';
@@ -18,7 +19,12 @@ export const App: React.FC = () => {
     settings,
     updateSettings,
     stats,
+    camp,
     awardXP,
+    pokeCat,
+    claimDailyQuest,
+    selectOrBuyHat,
+    selectOrBuyBreed,
     vocab,
     dueVocabCount,
     hasWord,
@@ -38,6 +44,7 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [levelPickerOpen, setLevelPickerOpen] = useState(false);
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
 
   // Quick-action routing hints from Dashboard -> sub-tabs / scenarios
@@ -64,7 +71,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-slate-50 text-slate-800">
+    <div className="min-h-dvh flex flex-col text-[#4A3425]">
       <TopBar
         settings={settings}
         stats={stats}
@@ -79,11 +86,15 @@ export const App: React.FC = () => {
           <DashboardTab
             settings={settings}
             stats={stats}
+            camp={camp}
             vocabCount={vocab.length}
             dueVocabCount={dueVocabCount}
             completedGrammarCount={completedGrammarIds.length}
             suggestedLevel={suggestedLevel}
             onApplySuggestedLevel={(lvl) => updateSettings({ level: lvl })}
+            onPokeCat={pokeCat}
+            onClaimQuest={claimDailyQuest}
+            onOpenWardrobe={() => setWardrobeOpen(true)}
             onNavigate={handleNavigate}
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenLevelPicker={() => setLevelPickerOpen(true)}
@@ -105,6 +116,8 @@ export const App: React.FC = () => {
         {activeTab === 'speaking' && (
           <SpeakingTab
             settings={settings}
+            catBreed={camp.equippedBreed}
+            catHat={camp.equippedHat}
             initialScenarioId={speakingScenarioIntent}
             onClearInitialScenario={() => setSpeakingScenarioIntent(null)}
             hasWord={hasWord}
@@ -119,6 +132,8 @@ export const App: React.FC = () => {
         {activeTab === 'writing' && (
           <WritingTab
             settings={settings}
+            catBreed={camp.equippedBreed}
+            catHat={camp.equippedHat}
             history={writingHistory}
             onSaveEvaluation={addWritingEvaluation}
             onClearHistory={clearWritingHistory}
@@ -173,6 +188,17 @@ export const App: React.FC = () => {
         onSelectLevel={(level) => updateSettings({ level })}
       />
 
+      {/* Cat Wardrobe, Breeds & Sass Personality Modal */}
+      <CatWardrobeModal
+        isOpen={wardrobeOpen}
+        settings={settings}
+        camp={camp}
+        onClose={() => setWardrobeOpen(false)}
+        onUpdateSettings={updateSettings}
+        onSelectOrBuyHat={selectOrBuyHat}
+        onSelectOrBuyBreed={selectOrBuyBreed}
+      />
+
       {/* Settings Modal */}
       <SettingsModal
         isOpen={settingsOpen}
@@ -180,6 +206,7 @@ export const App: React.FC = () => {
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
         onOpenLevelPicker={() => setLevelPickerOpen(true)}
+        onOpenWardrobe={() => setWardrobeOpen(true)}
         onResetProgress={resetProgress}
       />
     </div>

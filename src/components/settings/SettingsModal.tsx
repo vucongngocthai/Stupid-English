@@ -15,9 +15,10 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { DEFAULT_CAT_NAME, SASS_LEVEL_META } from '../../constants/catCamp';
 import { AVAILABLE_MODELS, CEFR_LEVELS, type ModelOption } from '../../constants/learning';
 import { testApiConnection } from '../../services/gemini';
-import type { CEFRLevel, UserSettings } from '../../types';
+import type { CatSassLevel, CEFRLevel, UserSettings } from '../../types';
 import { Button3D } from '../common/Button3D';
 
 interface SettingsModalProps {
@@ -26,6 +27,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onOpenLevelPicker: () => void;
+  onOpenWardrobe: () => void;
   onResetProgress: (keepApiKey: boolean) => void;
 }
 
@@ -42,6 +44,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onUpdateSettings,
   onOpenLevelPicker,
+  onOpenWardrobe,
   onResetProgress,
 }) => {
   const [apiKey, setApiKey] = useState(settings.apiKey);
@@ -101,25 +104,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border-2 border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-[#322217]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="w-full max-w-lg bg-[#FFFDF7] rounded-t-3xl sm:rounded-3xl border-2 border-[#C8AC82] max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="px-5 py-4 border-b-2 border-slate-100 flex items-center justify-between">
+        <div className="px-5 py-4 bg-[#F6E9CE] border-b-2 border-[#DEC69E] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl overflow-hidden shadow-xs shrink-0">
-              <img src="/favicon.svg" alt="Mascot" className="w-full h-full object-cover" />
+            <div className="w-9 h-9 rounded-xl overflow-hidden shadow-xs shrink-0 border-2 border-[#759B59]">
+              <img src="/art/app-icon.webp" alt="Mascot" className="w-full h-full object-cover" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-800 leading-tight">
+              <h2 className="text-base font-black text-[#4A3425] leading-tight">
                 Cài đặt & Tác giả
               </h2>
-              <p className="text-xs text-slate-500 font-medium">Stupid English by vucongngocthai</p>
+              <p className="text-xs text-[#7E6351] font-semibold">Stupid English by vucongngocthai</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-[#FFFDF7] hover:bg-[#EFE0C2] border border-[#D9BD91] text-[#6E5340] flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -128,22 +131,77 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Content */}
         <div className="p-5 overflow-y-auto flex-1 space-y-6">
           {/* Author Credit Badge */}
-          <section className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 border-2 border-emerald-200 flex items-center justify-between gap-3">
+          <section className="p-3.5 rounded-2xl bg-gradient-to-r from-[#EEF6E4] via-[#FBF5E4] to-[#FDF1D6] border-2 border-[#C8DFB0] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="text-2xl">🤪</span>
+              <span className="text-2xl">🍲</span>
               <div>
-                <p className="text-xs font-black text-emerald-950">
-                  Stupid English — Học Tiếng Anh Không Quạu
+                <p className="text-xs font-black text-[#4A3425]">
+                  Stupid English — Cats &amp; Soup Edition
                 </p>
-                <p className="text-[11px] font-extrabold text-emerald-700 flex items-center gap-1">
-                  Được phát triển bởi <Heart className="w-3 h-3 text-rose-500 fill-rose-500 inline" />{' '}
-                  <span className="underline decoration-emerald-400">vucongngocthai</span>
+                <p className="text-[11px] font-extrabold text-[#568139] flex items-center gap-1">
+                  Được phát triển bởi <Heart className="w-3 h-3 text-[#DE6974] fill-[#DE6974] inline" />{' '}
+                  <span className="underline decoration-[#8EB86B]">vucongngocthai</span>
                 </p>
               </div>
             </div>
-            <span className="text-[10px] font-extrabold bg-white px-2 py-1 rounded-xl text-emerald-800 border border-emerald-200 shrink-0">
-              v2.0 PWA
+            <span className="text-[10px] font-black bg-[#FFFDF7] px-2 py-1 rounded-xl text-[#4A3425] border border-[#D4B88E] shrink-0">
+              v3.0 PWA
             </span>
+          </section>
+
+          {/* Cat Companion Quick Settings */}
+          <section className="p-3.5 rounded-2xl bg-[#FBF4E4] border-2 border-[#E2CCA6] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#6E5340]">
+                🐾 Bé Mèo Đồng Hành
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenWardrobe();
+                }}
+                className="text-xs font-extrabold text-[#568139] hover:underline cursor-pointer"
+              >
+                Mở Tủ đồ & Đàn mèo →
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#5C4033]">Tên bé mèo của bạn</label>
+              <input
+                type="text"
+                maxLength={20}
+                value={settings.catName ?? DEFAULT_CAT_NAME}
+                onChange={(e) => onUpdateSettings({ catName: e.target.value })}
+                placeholder="VD: Mèo Súp, Hoàng Thượng..."
+                className="w-full px-3.5 py-2 rounded-xl border-2 border-[#DEC9A6] focus:border-[#739E53] focus:outline-none text-sm font-extrabold bg-[#FFFDF7] text-[#4A3425]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#5C4033]">Mức độ cà khịa của mèo</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {SASS_LEVEL_META.map((item) => {
+                  const active = (settings.catSassLevel ?? 'sassy') === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onUpdateSettings({ catSassLevel: item.id as CatSassLevel })}
+                      className={`py-2 px-1.5 rounded-xl border-2 text-center transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#739E53] border-[#4F7434] text-white font-black'
+                          : 'bg-[#FFFDF7] border-[#DEC9A6] text-[#5C4033] font-bold'
+                      }`}
+                    >
+                      <div className="text-sm leading-none">{item.emoji}</div>
+                      <div className="text-[10px] mt-1 truncate">{item.labelVi}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </section>
 
           {/* Section 1: API Key & Model */}

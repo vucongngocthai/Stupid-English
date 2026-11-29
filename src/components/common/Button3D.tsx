@@ -11,14 +11,17 @@ interface Button3DProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_STYLES: Record<ButtonVariant, string> = {
   emerald:
-    'bg-emerald-500 hover:bg-emerald-400 text-white border-emerald-600 active:border-emerald-500',
-  sky: 'bg-sky-500 hover:bg-sky-400 text-white border-sky-600 active:border-sky-500',
-  amber: 'bg-amber-400 hover:bg-amber-300 text-amber-950 border-amber-500 active:border-amber-400',
-  rose: 'bg-rose-500 hover:bg-rose-400 text-white border-rose-600 active:border-rose-500',
-  violet: 'bg-violet-500 hover:bg-violet-400 text-white border-violet-600 active:border-violet-500',
-  slate: 'bg-slate-700 hover:bg-slate-600 text-white border-slate-900 active:border-slate-700',
+    'bg-[#739E53] hover:bg-[#668E48] text-[#FFFDF7] border-[#4F7434] active:border-[#5D8540]',
+  sky: 'bg-[#5698B8] hover:bg-[#4989A8] text-[#FFFDF7] border-[#39708C] active:border-[#4989A8]',
+  amber:
+    'bg-[#F4C056] hover:bg-[#EEB540] text-[#4A3425] border-[#C9912E] active:border-[#D99F38]',
+  rose: 'bg-[#DE6974] hover:bg-[#D15A65] text-[#FFFDF7] border-[#B04550] active:border-[#C5505B]',
+  violet:
+    'bg-[#8667A8] hover:bg-[#775899] text-[#FFFDF7] border-[#614480] active:border-[#715291]',
+  slate:
+    'bg-[#5C4435] hover:bg-[#4A3425] text-[#FFFDF7] border-[#38261B] active:border-[#4A3425]',
   outline:
-    'bg-white hover:bg-slate-50 text-slate-700 border-2 border-slate-200 border-b-4 hover:border-slate-300',
+    'bg-[#FFFDF7] hover:bg-[#F7ECD8] text-[#4A3425] border-2 border-[#DEC9A6] border-b-4 hover:border-[#CBB087]',
 };
 
 const SIZE_STYLES: Record<ButtonSize, string> = {

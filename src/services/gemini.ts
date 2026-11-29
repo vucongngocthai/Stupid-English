@@ -1,6 +1,7 @@
 import { GoogleGenAI, ThinkingLevel, Type, type GenerateContentConfig } from '@google/genai';
 import { getLevelMeta, type ModelOption } from '../constants/learning';
 import type {
+  CatSassLevel,
   CEFRLevel,
   GrammarQuestion,
   GrammarTopic,
@@ -13,6 +14,17 @@ import type {
   WritingEvaluation,
   WritingMode,
 } from '../types';
+
+function catRoastPromptRule(catName?: string, sassLevel: CatSassLevel = 'sassy'): string {
+  const name = catName?.trim() || 'Mèo Súp';
+  if (sassLevel === 'gentle') {
+    return `"catRoastVi": 1 short cute encouraging Vietnamese sentence (<=16 words) from a goofy soup-chef cat named "${name}" praising or gently cheering the learner.`;
+  }
+  if (sassLevel === 'savage') {
+    return `"catRoastVi": 1 short, sharply witty tsundere Vietnamese roast (<=16 words, hilarious never hateful) from an arrogant cat boss named "${name}" teasing the learner's specific mistake or score.`;
+  }
+  return `"catRoastVi": 1 short, playfully sarcastic Vietnamese quip (<=16 words, funny & warm) from a goofy sassy soup-chef cat named "${name}" reacting to what the learner just did.`;
+}
 
 function createClient(apiKey: string): GoogleGenAI {
   const trimmed = apiKey.trim();
@@ -380,6 +392,7 @@ export interface SpeakingTextTurnResponse {
   explanationVi: string;
   suggestedWords: string[];
   replyHints: string[];
+  catRoastVi: string;
 }
 
 function formatHistory(history: SpeakingMessage[]): string {
@@ -399,6 +412,7 @@ export async function speakingTurnText(
   scenario: SpeakingScenario,
   history: SpeakingMessage[],
   userText: string,
+  catPersona?: { catName?: string; sassLevel?: CatSassLevel },
 ): Promise<SpeakingTextTurnResponse> {
   try {
     const ai = createClient(apiKey);
@@ -422,7 +436,8 @@ Tasks:
    - If it is already very natural and accurate, polish it gently or keep it and set "isAlreadyNatural" to true.
    - Give a concise, warm 1-2 sentence explanation in Vietnamese ("explanationVi").
 3. Extract 2-3 useful English words/phrases from your reply or the natural rewrite ("suggestedWords") so the user can save them to flashcards.
-4. Suggest 2 short English follow-up ideas the learner could say next ("replyHints").`,
+4. Suggest 2 short English follow-up ideas the learner could say next ("replyHints").
+5. ${catRoastPromptRule(catPersona?.catName, catPersona?.sassLevel)}`,
       {
         responseMimeType: 'application/json',
         temperature: 0.7,
@@ -436,6 +451,7 @@ Tasks:
             explanationVi: { type: Type.STRING },
             suggestedWords: { type: Type.ARRAY, items: { type: Type.STRING } },
             replyHints: { type: Type.ARRAY, items: { type: Type.STRING } },
+            catRoastVi: { type: Type.STRING },
           },
           required: [
             'aiReply',
@@ -445,6 +461,7 @@ Tasks:
             'explanationVi',
             'suggestedWords',
             'replyHints',
+            'catRoastVi',
           ],
         },
       },
@@ -473,6 +490,7 @@ export async function speakingTurnAudio(
   audioBase64: string,
   mimeType: string,
   replyHints?: string[],
+  catPersona?: { catName?: string; sassLevel?: CatSassLevel },
 ): Promise<SpeakingAudioTurnResponse> {
   try {
     const ai = createClient(apiKey);
@@ -503,7 +521,8 @@ Critical transcription & coaching rules:
    - "mispronouncedWords": up to 3 specific words from their speech that could sound clearer (with IPA and short Vietnamese tip). Empty array if great.
 3. Continue the roleplay naturally in 1-3 sentences calibrated to ${level} ("aiReply") + Vietnamese translation ("aiReplyVi").
 4. Suggest a more natural phrasing for what they said ("naturalRewrite", "isAlreadyNatural", "explanationVi").
-5. Provide 2-3 useful "suggestedWords" and 2 short "replyHints".`;
+5. Provide 2-3 useful "suggestedWords" and 2 short "replyHints".
+6. ${catRoastPromptRule(catPersona?.catName, catPersona?.sassLevel)}`;
 
     const response = await generateContentFast(
       ai,
@@ -558,6 +577,7 @@ Critical transcription & coaching rules:
             explanationVi: { type: Type.STRING },
             suggestedWords: { type: Type.ARRAY, items: { type: Type.STRING } },
             replyHints: { type: Type.ARRAY, items: { type: Type.STRING } },
+            catRoastVi: { type: Type.STRING },
           },
           required: [
             'userTranscript',
@@ -569,6 +589,7 @@ Critical transcription & coaching rules:
             'explanationVi',
             'suggestedWords',
             'replyHints',
+            'catRoastVi',
           ],
         },
       },
@@ -636,6 +657,7 @@ export async function evaluateWriting(
   level: CEFRLevel,
   mode: WritingMode,
   text: string,
+  catPersona?: { catName?: string; sassLevel?: CatSassLevel },
 ): Promise<Omit<WritingEvaluation, 'id' | 'createdAt' | 'mode' | 'level' | 'originalText'>> {
   try {
     const ai = createClient(apiKey);
@@ -665,7 +687,8 @@ Requirements:
 3. List concrete grammar, spelling, word choice, or cohesion issues in "errors" (original snippet, corrected snippet, Vietnamese category type like "Ngữ pháp" / "Từ vựng" / "Diễn đạt", and clear Vietnamese explanation).
 4. Rewrite the entire text into a noticeably stronger, higher-band version ("upgradedFullText").
 5. IMPORTANT: Break that EXACT upgraded text into ordered "upgradedSegments" so that joining all segment.text values reproduces the upgraded passage smoothly (include normal spaces/punctuation!). Mark segments that were upgraded or elevated with "improved": true and a short Vietnamese "noteVi" explaining why it's better; keep unchanged/connecting parts with "improved": false.
-6. Extract 3-5 valuable upgraded words/collocations from the upgraded text into "suggestedWords".`,
+6. Extract 3-5 valuable upgraded words/collocations from the upgraded text into "suggestedWords".
+7. ${catRoastPromptRule(catPersona?.catName, catPersona?.sassLevel)}`,
       {
         responseMimeType: 'application/json',
         temperature: 0.4,
@@ -707,6 +730,7 @@ Requirements:
             },
             upgradedFullText: { type: Type.STRING },
             suggestedWords: { type: Type.ARRAY, items: { type: Type.STRING } },
+            catRoastVi: { type: Type.STRING },
           },
           required: [
             'estimatedScore',
@@ -718,6 +742,7 @@ Requirements:
             'upgradedSegments',
             'upgradedFullText',
             'suggestedWords',
+            'catRoastVi',
           ],
         },
       },

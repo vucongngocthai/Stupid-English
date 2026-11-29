@@ -6,6 +6,53 @@ export type WritingMode = 'casual' | 'ielts' | 'academic';
 
 export type SRSRating = 'hard' | 'good' | 'easy';
 
+export type CatSassLevel = 'gentle' | 'sassy' | 'savage';
+
+export type CatBreedId = 'cheese' | 'calico' | 'tuxedo' | 'siamese' | 'russian' | 'white';
+
+export type CatHatId =
+  | 'none'
+  | 'chef'
+  | 'leaf'
+  | 'nonla'
+  | 'glasses'
+  | 'fishhat'
+  | 'headphones'
+  | 'frog'
+  | 'crown';
+
+export type CatMood =
+  | 'sideeye'
+  | 'crying_thumb'
+  | 'huh'
+  | 'smug'
+  | 'scream'
+  | 'deadpan'
+  | 'happy';
+
+export interface DailyActivityLog {
+  date: string; // YYYY-MM-DD
+  grammarRead: number;
+  flashcardsReviewed: number;
+  speakingTurns: number;
+  essaysReviewed: number;
+  quizzesDone: number;
+  wordsAdded: number;
+}
+
+export interface CatCampState {
+  fish: number;
+  equippedBreed: CatBreedId;
+  unlockedBreeds: CatBreedId[];
+  equippedHat: CatHatId;
+  unlockedHats: CatHatId[];
+  claimedQuestDates: Record<string, string[]>; // YYYY-MM-DD -> questIds claimed
+  dailyActivity: DailyActivityLog;
+  petCount: number;
+  soupBowlsCooked: number;
+  migratedBonusGranted?: boolean;
+}
+
 export interface UserSettings {
   apiKey: string;
   model: string;
@@ -14,6 +61,8 @@ export interface UserSettings {
   ttsRate: number;
   autoPlayTTS: boolean;
   onboardingDone: boolean;
+  catName?: string;
+  catSassLevel?: CatSassLevel;
 }
 
 export interface UserStats {
@@ -100,6 +149,7 @@ export interface SpeakingMessage {
   explanationVi?: string;
   suggestedWords?: string[];
   replyHints?: string[];
+  catRoastVi?: string;
   // Attached to user multimodal voice turn
   pronunciation?: PronunciationFeedback;
   isAudioTurn?: boolean;
@@ -133,6 +183,7 @@ export interface WritingEvaluation {
   upgradedSegments: UpgradedSegment[];
   upgradedFullText: string;
   suggestedWords: string[];
+  catRoastVi?: string;
 }
 
 export interface VocabCard {
@@ -183,5 +234,6 @@ export interface QuizQuestion {
 export interface CelebrationToast {
   id: number;
   xp: number;
+  fish?: number;
   message: string;
 }

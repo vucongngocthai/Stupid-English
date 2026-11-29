@@ -13,9 +13,10 @@ export default defineConfig({
       manifest: {
         name: 'Stupid English — Học Tiếng Anh Không Quạu',
         short_name: 'Stupid English',
-        description: 'Web App học tiếng Anh toàn diện cực bựa & thông minh chuẩn PWA by vucongngocthai. Tích hợp Gemini AI (BYOK) — Luyện nói, Luyện viết, Flashcard 3D & Bài tập thích ứng.',
-        theme_color: '#22c55e',
-        background_color: '#f8fafc',
+        description:
+          'Web App học tiếng Anh phong cách Mèo & Súp siêu bựa chuẩn PWA by vucongngocthai. Tích hợp Gemini AI (BYOK) — Ngữ pháp, Luyện nói, Luyện viết & Flashcard 3D.',
+        theme_color: '#FAF3E0',
+        background_color: '#FAF3E0',
         display: 'standalone',
         orientation: 'portrait',
         scope: '/',
@@ -44,7 +45,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webp}'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

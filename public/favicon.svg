@@ -1,56 +1,130 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4ade80"/>
-      <stop offset="50%" stop-color="#22c55e"/>
-      <stop offset="100%" stop-color="#16a34a"/>
+    <linearGradient id="bgSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#DCECD8"/>
+      <stop offset="58%" stop-color="#C8DFBD"/>
+      <stop offset="100%" stop-color="#A3C286"/>
     </linearGradient>
-    <linearGradient id="beak" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fde047"/>
-      <stop offset="100%" stop-color="#f59e0b"/>
+    <radialGradient id="sunGlow" cx="50%" cy="44%" r="54%">
+      <stop offset="0%" stop-color="#FFF9E4" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#FFF9E4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="furGrad" x1="18%" y1="8%" x2="86%" y2="95%">
+      <stop offset="0%" stop-color="#FCE0B8"/>
+      <stop offset="58%" stop-color="#F8CE9B"/>
+      <stop offset="100%" stop-color="#EDBA80"/>
     </linearGradient>
-    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#14532d" flood-opacity="0.25"/>
-    </filter>
+    <radialGradient id="blushGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F4AE9B" stop-opacity="0.72"/>
+      <stop offset="65%" stop-color="#F4AE9B" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#F4AE9B" stop-opacity="0"/>
+    </radialGradient>
   </defs>
 
-  <!-- Squircle App Background -->
-  <rect width="512" height="512" rx="118" fill="url(#bg)"/>
+  <!-- Cozy Pastel Forest Storybook Backdrop -->
+  <rect width="512" height="512" fill="url(#bgSky)"/>
+  <circle cx="256" cy="224" r="245" fill="url(#sunGlow)"/>
+  <path d="M0 364 Q120 322 260 352 T512 340 L512 512 L0 512 Z" fill="#9BBF7D" opacity="0.55"/>
+  <path d="M36 376 L72 262 L108 376 Z" fill="#89B16C" opacity="0.55"/>
+  <path d="M406 372 L444 252 L482 372 Z" fill="#89B16C" opacity="0.55"/>
+  <ellipse cx="256" cy="488" rx="300" ry="84" fill="#A4C27D"/>
 
-  <!-- Goofy Head Tuft / Sprout (2 sợi tóc ngố ngáo) -->
-  <path d="M256 100 C240 60 210 65 218 45 C230 20 270 55 264 96" fill="#15803d"/>
-  <path d="M260 98 C275 58 310 62 305 42 C295 18 255 52 258 95" fill="#16a34a"/>
+  <!-- Cute String Bulb Glows high in sky -->
+  <path d="M28 18 Q256 60 484 18" fill="none" stroke="#856B4E" stroke-width="3" opacity="0.5"/>
+  <circle cx="116" cy="34" r="8.5" fill="#FFE79B" opacity="0.88"/>
+  <circle cx="256" cy="42" r="9.5" fill="#FFE79B" opacity="0.92"/>
+  <circle cx="396" cy="34" r="8.5" fill="#FFE79B" opacity="0.88"/>
 
-  <!-- Chubby Body -->
-  <ellipse cx="256" cy="300" rx="170" ry="155" fill="#ffffff" filter="url(#shadow)"/>
-  <!-- Belly Cream Highlight -->
-  <ellipse cx="256" cy="325" rx="125" ry="105" fill="#f0fdf4"/>
+  <!-- Harmonized Watercolor Meme Cat Portrait (exact CatSprite.tsx match, balanced margins!) -->
+  <g transform="translate(8 42) scale(2.68)">
+    <!-- Chubby Body & Apron -->
+    <path
+      d="M48 148 C48 112 62 104 90 104 C118 104 132 112 132 148 C132 178 118 188 90 188 C62 188 48 178 48 148 Z"
+      fill="url(#furGrad)"
+      stroke="#6B4E38"
+      stroke-width="2.2"
+      stroke-linejoin="round"
+    />
+    <ellipse cx="90" cy="156" rx="28" ry="26" fill="#FCF6E4"/>
 
-  <!-- Goofy / Derpy Left Eye (Bigger, looking up-left) -->
-  <circle cx="195" cy="225" r="48" fill="#ffffff" stroke="#1e293b" stroke-width="8"/>
-  <circle cx="180" cy="210" r="22" fill="#0f172a"/>
-  <circle cx="174" cy="204" r="7" fill="#ffffff"/>
+    <!-- Cozy Cream Apron with Peeking Carrot -->
+    <g stroke="#6B4E38" stroke-width="2" stroke-linejoin="round">
+      <path d="M51 142 Q90 149 129 142" fill="none" stroke-width="2.4"/>
+      <path d="M62 144 L118 144 L123 181 Q90 189 57 181 Z" fill="#F9F1DE"/>
+      <path d="M90 156 L101 163 L93 171 L86 164 Z" fill="#EA9456" stroke-width="1.6"/>
+      <path d="M97 159 L102 153 M99 161 L105 157" stroke="#79A75E" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M75 161 L105 161 C105 176 75 176 75 161 Z" fill="#F3E5CB" stroke-width="1.6"/>
+    </g>
 
-  <!-- Goofy / Derpy Right Eye (Smaller, looking opposite/down-right) -->
-  <circle cx="318" cy="235" r="40" fill="#ffffff" stroke="#1e293b" stroke-width="8"/>
-  <circle cx="330" cy="245" r="18" fill="#0f172a"/>
-  <circle cx="334" cy="241" r="5" fill="#ffffff"/>
+    <!-- Tilted Expressive Head + Chef Hat -->
+    <g transform="rotate(-4 90 112)">
+      <path d="M46 74 L41 39 L71 55 Z" fill="url(#furGrad)" stroke="#6B4E38" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M49 67 L46 47 L63 57 Z" fill="#F6C6C3"/>
+      <path d="M134 74 L139 39 L109 55 Z" fill="url(#furGrad)" stroke="#6B4E38" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M131 67 L134 47 L117 57 Z" fill="#F6C6C3"/>
 
-  <!-- Goofy Wiggly Eyebrows (one high, one low) -->
-  <path d="M160 162 Q195 145 228 165" fill="none" stroke="#1e293b" stroke-width="9" stroke-linecap="round"/>
-  <path d="M292 182 Q325 178 350 196" fill="none" stroke="#1e293b" stroke-width="9" stroke-linecap="round"/>
+      <path
+        d="M36 96 C36 60 56 50 90 50 C124 50 144 60 144 96 C144 120 125 130 90 130 C55 130 36 120 36 96 Z"
+        fill="url(#furGrad)"
+        stroke="#6B4E38"
+        stroke-width="2.2"
+        stroke-linejoin="round"
+      />
+      <ellipse cx="90" cy="64" rx="34" ry="11" fill="#FCE0B8" opacity="0.5"/>
 
-  <!-- Rosy Blush Cheeks -->
-  <ellipse cx="140" cy="285" rx="22" ry="14" fill="#fb7185" fill-opacity="0.6"/>
-  <ellipse cx="372" cy="285" rx="22" ry="14" fill="#fb7185" fill-opacity="0.6"/>
+      <g stroke="#DF9B63" stroke-width="3" stroke-linecap="round" opacity="0.88">
+        <path d="M90 52 L90 64"/>
+        <path d="M78 54 L81 65"/>
+        <path d="M102 54 L99 65"/>
+        <path d="M40 88 L49 91 M39 97 L48 97" stroke-width="2.4"/>
+        <path d="M140 88 L131 91 M141 97 L132 97" stroke-width="2.4"/>
+      </g>
 
-  <!-- Goofy Wide Duck/Bird Beak -->
-  <path d="M205 285 Q256 265 307 285 Q256 335 205 285 Z" fill="url(#beak)" stroke="#b45309" stroke-width="6"/>
+      <ellipse cx="45" cy="105" rx="15" ry="9" fill="url(#blushGrad)"/>
+      <ellipse cx="135" cy="105" rx="15" ry="9" fill="url(#blushGrad)"/>
+      <ellipse cx="90" cy="105" rx="22" ry="13" fill="#FDF8EC" opacity="0.9"/>
 
-  <!-- Derpy Tongue Blep (Thè lưỡi ngáo 1 bên 👅) -->
-  <path d="M265 305 C265 345 305 345 305 305 Z" fill="#f43f5e" stroke="#9f1239" stroke-width="5"/>
-  <path d="M285 307 L285 328" stroke="#9f1239" stroke-width="4" stroke-linecap="round"/>
+      <!-- Iconic Judging Side-Eye & Cheeky Blep Tongue -->
+      <path d="M48 90.5 Q60 88 73 91.5 C73 100.5 50 100.5 48 90.5 Z" fill="#FCF9F0" stroke="#6B4E38" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="53.5" cy="94" r="4.3" fill="#563B2B"/>
+      <circle cx="52.2" cy="92.8" r="1.4" fill="#FFFDF8"/>
+      <path d="M45 89.5 L75 91" stroke="#6B4E38" stroke-width="2.8" stroke-linecap="round"/>
 
-  <!-- Little Gold Sparkle on top-right corner -->
-  <path d="M430 75 L436 96 L457 102 L436 108 L430 129 L424 108 L403 102 L424 96 Z" fill="#fef08a"/>
+      <path d="M107 91.5 Q120 88 132 90.5 C130 99.5 107 99.5 107 91.5 Z" fill="#FCF9F0" stroke="#6B4E38" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="113.5" cy="94" r="4.3" fill="#563B2B"/>
+      <circle cx="112.2" cy="92.8" r="1.4" fill="#FFFDF8"/>
+      <path d="M105 91 L135 89" stroke="#6B4E38" stroke-width="2.8" stroke-linecap="round"/>
+
+      <path d="M55 82.5 L70 85" stroke="#6B4E38" stroke-width="2.3" stroke-linecap="round"/>
+      <path d="M111 83 Q121 76.5 130 81" fill="none" stroke="#6B4E38" stroke-width="2.3" stroke-linecap="round"/>
+
+      <path d="M86.5 98.5 Q90 96.8 93.5 98.5 Q90 102 86.5 98.5 Z" fill="#E79A99" stroke="#6B4E38" stroke-width="1.5"/>
+      <path d="M78 106 Q84 110.5 90 105 Q96 110.5 104 104.5" fill="none" stroke="#6B4E38" stroke-width="2" stroke-linecap="round"/>
+      <path d="M91 107 C92 116 100 115.5 99.5 106.8 Z" fill="#E58E92" stroke="#6B4E38" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M95.5 107.8 L95.8 111.8" stroke="#B65B60" stroke-width="1.1" stroke-linecap="round"/>
+
+      <g stroke="#6B4E38" stroke-width="1.4" stroke-linecap="round" opacity="0.72">
+        <path d="M36 99 L19 95.5"/>
+        <path d="M35 105.5 L18 107.5"/>
+        <path d="M144 99 L161 95.5"/>
+        <path d="M145 105.5 L162 107.5"/>
+      </g>
+
+      <!-- Chef Hat -->
+      <g transform="translate(90 50) rotate(-6) translate(-90 -50)" stroke="#6B4E38" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M64 46 C50 38 52 17 70 18 C76 6 104 6 110 18 C128 17 130 38 116 46 Z" fill="#FCF9F0"/>
+        <path d="M67 43 Q90 48 113 43 L111 55 Q90 59 69 55 Z" fill="#F6EBDA"/>
+        <path d="M78 24 Q80 34 82 41 M90 21 L90 41 M102 24 Q100 34 98 41" fill="none" stroke="#DECDB9" stroke-width="1.6"/>
+      </g>
+    </g>
+
+    <!-- Sassy Hip-Hand + Raised Wooden Ladle -->
+    <g stroke="#6B4E38" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M51 132 C34 136 33 155 49 158 C55 159 59 154 57 148" fill="#F8CE9B"/>
+      <path d="M139 138 L161 98" stroke="#BC8664" stroke-width="5.2"/>
+      <path d="M139 138 L161 98" stroke="#6B4E38" stroke-width="1.8"/>
+      <ellipse cx="163" cy="94" rx="9.5" ry="7.2" fill="#C99672" transform="rotate(26 163 94)"/>
+      <path d="M127 136 C137 138 148 134 147 125 C146 119 136 121 129 127" fill="#F8CE9B"/>
+    </g>
+  </g>
 </svg>

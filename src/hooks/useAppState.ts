@@ -1,9 +1,14 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { DEFAULT_CAT_NAME } from '../constants/catCamp';
 import { STARTER_VOCAB } from '../constants/learning';
 import { enrichVocabulary } from '../services/gemini';
 import type {
+  CatBreedId,
+  CatCampState,
+  CatHatId,
   CelebrationToast,
+  DailyActivityLog,
   ExtractedVocabItem,
   SRSRating,
   UserSettings,
@@ -26,6 +31,18 @@ export function getOffsetDateKey(daysOffset: number): string {
   return getLocalDateKey(d);
 }
 
+function emptyDailyActivity(dateKey: string): DailyActivityLog {
+  return {
+    date: dateKey,
+    grammarRead: 0,
+    flashcardsReviewed: 0,
+    speakingTurns: 0,
+    essaysReviewed: 0,
+    quizzesDone: 0,
+    wordsAdded: 0,
+  };
+}
+
 const DEFAULT_SETTINGS: UserSettings = {
   apiKey: '',
   model: 'gemini-3.8-flash',
@@ -34,6 +51,8 @@ const DEFAULT_SETTINGS: UserSettings = {
   ttsRate: 1,
   autoPlayTTS: true,
   onboardingDone: false,
+  catName: DEFAULT_CAT_NAME,
+  catSassLevel: 'sassy',
 };
 
 const DEFAULT_STATS: UserStats = {
@@ -48,6 +67,19 @@ const DEFAULT_STATS: UserStats = {
   quizzesCompleted: 0,
 };
 
+const DEFAULT_CAMP: CatCampState = {
+  fish: 30, // Starter dried fish so users can try a cute accessory right away
+  equippedBreed: 'cheese',
+  unlockedBreeds: ['cheese'],
+  equippedHat: 'chef',
+  unlockedHats: ['none', 'chef'],
+  claimedQuestDates: {},
+  dailyActivity: emptyDailyActivity(getLocalDateKey()),
+  petCount: 0,
+  soupBowlsCooked: 0,
+  migratedBonusGranted: false,
+};
+
 const RETIRED_MODELS = new Set([
   'gemini-1.5-flash',
   'gemini-1.5-pro',
@@ -56,21 +88,68 @@ const RETIRED_MODELS = new Set([
 ]);
 
 export function useAppState() {
-  const [rawSettings, setSettings] = useLocalStorage<UserSettings>('lingospark_settings_v1', DEFAULT_SETTINGS);
+  // Keep 100% of v1/v2 localStorage keys unchanged so returning users lose ZERO data!
+  const [rawSettings, setSettings] = useLocalStorage<UserSettings>(
+    'lingospark_settings_v1',
+    DEFAULT_SETTINGS,
+  );
   const settings = useMemo<UserSettings>(() => {
-    if (RETIRED_MODELS.has(rawSettings.model)) {
-      return { ...rawSettings, model: DEFAULT_SETTINGS.model };
+    const merged: UserSettings = {
+      ...DEFAULT_SETTINGS,
+      ...rawSettings,
+      catName: rawSettings.catName?.trim() ? rawSettings.catName : DEFAULT_CAT_NAME,
+      catSassLevel: rawSettings.catSassLevel ?? 'sassy',
+    };
+    if (RETIRED_MODELS.has(merged.model)) {
+      return { ...merged, model: DEFAULT_SETTINGS.model };
     }
-    return rawSettings;
+    return merged;
   }, [rawSettings]);
+
   const [rawStats, setRawStats] = useLocalStorage<UserStats>('lingospark_stats_v1', DEFAULT_STATS);
   const [vocab, setVocab] = useLocalStorage<VocabCard[]>('lingospark_vocab_v1', STARTER_VOCAB);
-  const [writingHistory, setWritingHistory] = useLocalStorage<WritingEvaluation[]>('lingospark_writing_v1', []);
-  const [completedGrammarIds, setCompletedGrammarIds] = useLocalStorage<string[]>('lingospark_grammar_v1', []);
+  const [writingHistory, setWritingHistory] = useLocalStorage<WritingEvaluation[]>(
+    'lingospark_writing_v1',
+    [],
+  );
+  const [completedGrammarIds, setCompletedGrammarIds] = useLocalStorage<string[]>(
+    'lingospark_grammar_v1',
+    [],
+  );
+  const [rawCamp, setRawCamp] = useLocalStorage<CatCampState>('lingospark_catcamp_v1', DEFAULT_CAMP);
   const [toast, setToast] = useState<CelebrationToast | null>(null);
 
   const todayKey = getLocalDateKey();
   const yesterdayKey = getOffsetDateKey(-1);
+
+  // One-time welcome dried-fish bonus for returning v2.0 learners who already earned XP
+  useEffect(() => {
+    if (!rawCamp.migratedBonusGranted && rawStats.totalXP > 0) {
+      const bonusFish = Math.min(250, Math.max(40, Math.round(rawStats.totalXP * 0.6)));
+      setRawCamp((prev) => ({
+        ...prev,
+        fish: prev.fish + bonusFish,
+        soupBowlsCooked: Math.max(prev.soupBowlsCooked, Math.floor(rawStats.totalXP / 50)),
+        migratedBonusGranted: true,
+      }));
+    }
+  }, [rawCamp.migratedBonusGranted, rawStats.totalXP, setRawCamp]);
+
+  // Normalize camp daily activity for today rollover
+  const camp = useMemo<CatCampState>(() => {
+    const normalizedActivity =
+      rawCamp.dailyActivity?.date === todayKey
+        ? rawCamp.dailyActivity
+        : emptyDailyActivity(todayKey);
+    return {
+      ...DEFAULT_CAMP,
+      ...rawCamp,
+      unlockedBreeds: rawCamp.unlockedBreeds?.length ? rawCamp.unlockedBreeds : ['cheese'],
+      unlockedHats: rawCamp.unlockedHats?.length ? rawCamp.unlockedHats : ['none', 'chef'],
+      claimedQuestDates: rawCamp.claimedQuestDates ?? {},
+      dailyActivity: normalizedActivity,
+    };
+  }, [rawCamp, todayKey]);
 
   // Compute live display stats accounting for day rollover
   const stats = useMemo<UserStats>(() => {
@@ -90,14 +169,14 @@ export function useAppState() {
           particleCount: 85,
           spread: 75,
           origin: { y: 0.65 },
-          colors: ['#10b981', '#0ea5e9', '#f59e0b', '#fbbf24', '#34d399'],
+          colors: ['#739E53', '#E88844', '#F5C451', '#F28F97', '#9CC172'],
         });
       } else {
         confetti({
           particleCount: 38,
           spread: 55,
           origin: { y: 0.72 },
-          colors: ['#10b981', '#38bdf8', '#fbbf24'],
+          colors: ['#739E53', '#F5C451', '#E88844'],
         });
       }
     } catch {
@@ -105,9 +184,9 @@ export function useAppState() {
     }
   }, []);
 
-  const showToast = useCallback((xp: number, message: string) => {
+  const showToast = useCallback((xp: number, message: string, fish?: number) => {
     const id = Date.now();
-    setToast({ id, xp, message });
+    setToast({ id, xp, fish, message });
     window.setTimeout(() => {
       setToast((current) => (current?.id === id ? null : current));
     }, 2400);
@@ -115,9 +194,36 @@ export function useAppState() {
 
   const updateSettings = useCallback(
     (patch: Partial<UserSettings>) => {
-      setSettings((prev) => ({ ...prev, ...patch }));
+      setSettings((prev) => ({ ...DEFAULT_SETTINGS, ...prev, ...patch }));
     },
     [setSettings],
+  );
+
+  const bumpDailyActivity = useCallback(
+    (patch: Partial<Omit<DailyActivityLog, 'date'>>, fishDelta = 0, soupDelta = 0) => {
+      const nowToday = getLocalDateKey();
+      setRawCamp((prev) => {
+        const base =
+          prev.dailyActivity?.date === nowToday
+            ? prev.dailyActivity
+            : emptyDailyActivity(nowToday);
+        return {
+          ...prev,
+          fish: Math.max(0, (prev.fish ?? 0) + fishDelta),
+          soupBowlsCooked: (prev.soupBowlsCooked ?? 0) + soupDelta,
+          dailyActivity: {
+            date: nowToday,
+            grammarRead: base.grammarRead + (patch.grammarRead ?? 0),
+            flashcardsReviewed: base.flashcardsReviewed + (patch.flashcardsReviewed ?? 0),
+            speakingTurns: base.speakingTurns + (patch.speakingTurns ?? 0),
+            essaysReviewed: base.essaysReviewed + (patch.essaysReviewed ?? 0),
+            quizzesDone: base.quizzesDone + (patch.quizzesDone ?? 0),
+            wordsAdded: base.wordsAdded + (patch.wordsAdded ?? 0),
+          },
+        };
+      });
+    },
+    [setRawCamp],
   );
 
   const awardXP = useCallback(
@@ -163,24 +269,121 @@ export function useAppState() {
           lastActiveDate: nowToday,
           weeklyXP: nextWeekly,
           lessonsCompleted:
-            prev.lessonsCompleted + (options?.activity === 'lesson' || options?.activity === 'quiz' ? 1 : 0),
+            prev.lessonsCompleted +
+            (options?.activity === 'lesson' || options?.activity === 'quiz' ? 1 : 0),
           speakingTurns: prev.speakingTurns + (options?.activity === 'speaking' ? 1 : 0),
           essaysReviewed: prev.essaysReviewed + (options?.activity === 'writing' ? 1 : 0),
           quizzesCompleted: prev.quizzesCompleted + (options?.activity === 'quiz' ? 1 : 0),
         };
       });
 
+      const earnedFish = Math.max(2, Math.round(xp / 3));
+      bumpDailyActivity(
+        {
+          speakingTurns: options?.activity === 'speaking' ? 1 : 0,
+          essaysReviewed: options?.activity === 'writing' ? 1 : 0,
+          quizzesDone: options?.activity === 'quiz' ? 1 : 0,
+          grammarRead: options?.activity === 'lesson' ? 1 : 0,
+        },
+        earnedFish,
+        hitDailyGoalNow ? 1 : 0,
+      );
+
       if (hitDailyGoalNow) {
         fireConfetti(true);
-        showToast(xp, 'Hoàn thành mục tiêu ngày! 🎉');
+        showToast(xp, 'Nấu đầy nồi súp hôm nay! 🍲', earnedFish);
       } else {
         if (options?.celebrate) {
           fireConfetti(false);
         }
-        showToast(xp, message);
+        showToast(xp, message, earnedFish);
       }
     },
-    [fireConfetti, setRawStats, settings.dailyGoalXP, showToast],
+    [bumpDailyActivity, fireConfetti, setRawStats, settings.dailyGoalXP, showToast],
+  );
+
+  const pokeCat = useCallback(() => {
+    setRawCamp((prev) => ({
+      ...prev,
+      petCount: (prev.petCount ?? 0) + 1,
+    }));
+  }, [setRawCamp]);
+
+  const claimDailyQuest = useCallback(
+    (questId: string, rewardFish: number, questTitle: string) => {
+      const nowToday = getLocalDateKey();
+      const alreadyClaimed = (camp.claimedQuestDates[nowToday] ?? []).includes(questId);
+      if (alreadyClaimed) return;
+
+      setRawCamp((prev) => {
+        const prevTodayList = prev.claimedQuestDates?.[nowToday] ?? [];
+        if (prevTodayList.includes(questId)) return prev;
+        // Keep only the last 7 days in claimedQuestDates to stay tiny
+        const pruned: Record<string, string[]> = { [nowToday]: [...prevTodayList, questId] };
+        return {
+          ...prev,
+          fish: (prev.fish ?? 0) + rewardFish,
+          soupBowlsCooked: (prev.soupBowlsCooked ?? 0) + (questId === 'q-soup-goal' ? 1 : 0),
+          claimedQuestDates: pruned,
+        };
+      });
+
+      fireConfetti(questId === 'q-soup-goal');
+      showToast(0, `Xong nhiệm vụ: ${questTitle}`, rewardFish);
+    },
+    [camp.claimedQuestDates, fireConfetti, setRawCamp, showToast],
+  );
+
+  const selectOrBuyHat = useCallback(
+    (hatId: CatHatId, price: number): { ok: boolean; message?: string } => {
+      if (camp.unlockedHats.includes(hatId)) {
+        setRawCamp((prev) => ({ ...prev, equippedHat: hatId }));
+        return { ok: true, message: 'Đã đổi phụ kiện cho bé mèo!' };
+      }
+      if (camp.fish < price) {
+        return {
+          ok: false,
+          message: `Còn thiếu ${price - camp.fish} 🐟 Cá khô! Làm nhiệm vụ học bài để kiếm thêm nhé.`,
+        };
+      }
+      setRawCamp((prev) => ({
+        ...prev,
+        fish: prev.fish - price,
+        unlockedHats: prev.unlockedHats.includes(hatId)
+          ? prev.unlockedHats
+          : [...prev.unlockedHats, hatId],
+        equippedHat: hatId,
+      }));
+      fireConfetti(false);
+      return { ok: true, message: 'Mở khóa và đội phụ kiện mới thành công! ✨' };
+    },
+    [camp.fish, camp.unlockedHats, fireConfetti, setRawCamp],
+  );
+
+  const selectOrBuyBreed = useCallback(
+    (breedId: CatBreedId, price: number): { ok: boolean; message?: string } => {
+      if (camp.unlockedBreeds.includes(breedId)) {
+        setRawCamp((prev) => ({ ...prev, equippedBreed: breedId }));
+        return { ok: true, message: 'Đã đổi Bếp trưởng khu rừng!' };
+      }
+      if (camp.fish < price) {
+        return {
+          ok: false,
+          message: `Còn thiếu ${price - camp.fish} 🐟 Cá khô! Học thêm bài để rước bé mèo này về bếp nhé.`,
+        };
+      }
+      setRawCamp((prev) => ({
+        ...prev,
+        fish: prev.fish - price,
+        unlockedBreeds: prev.unlockedBreeds.includes(breedId)
+          ? prev.unlockedBreeds
+          : [...prev.unlockedBreeds, breedId],
+        equippedBreed: breedId,
+      }));
+      fireConfetti(true);
+      return { ok: true, message: 'Chào đón thành viên mèo mới gia nhập Bếp Súp! 🐾🎉' };
+    },
+    [camp.fish, camp.unlockedBreeds, fireConfetti, setRawCamp],
   );
 
   const hasWord = useCallback(
@@ -240,6 +443,7 @@ export function useAppState() {
 
       if (toAdd.length > 0) {
         setVocab((prev) => [...toAdd, ...prev]);
+        bumpDailyActivity({ wordsAdded: toAdd.length });
         const xp = Math.min(25, toAdd.length * 5);
         awardXP(
           xp,
@@ -250,7 +454,7 @@ export function useAppState() {
 
       return { addedCount: toAdd.length, skippedCount };
     },
-    [awardXP, setVocab, settings.level, vocab],
+    [awardXP, bumpDailyActivity, setVocab, settings.level, vocab],
   );
 
   const markGrammarCompleted = useCallback(
@@ -300,6 +504,7 @@ export function useAppState() {
         };
 
         addVocabCard(newCard);
+        bumpDailyActivity({ wordsAdded: 1 });
         awardXP(5, `Đã lưu "${newCard.word}"!`);
         return { ok: true, card: newCard };
       } catch (err) {
@@ -309,7 +514,7 @@ export function useAppState() {
         };
       }
     },
-    [addVocabCard, awardXP, hasWord, settings.apiKey, settings.level, settings.model],
+    [addVocabCard, awardXP, bumpDailyActivity, hasWord, settings.apiKey, settings.level, settings.model],
   );
 
   const deleteVocabCard = useCallback(
@@ -337,7 +542,6 @@ export function useAppState() {
             repetitions = 0;
             intervalDays = 0;
             easeFactor = Math.max(1.3, easeFactor - 0.2);
-            // Review again in 10 minutes
             nextReviewAt = now + 10 * 60 * 1000;
           } else if (rating === 'good') {
             repetitions += 1;
@@ -346,7 +550,6 @@ export function useAppState() {
             else intervalDays = Math.round(intervalDays * easeFactor);
             nextReviewAt = now + intervalDays * DAY_MS;
           } else {
-            // easy
             repetitions += 1;
             easeFactor = Math.min(3.0, easeFactor + 0.15);
             if (repetitions === 1) intervalDays = 4;
@@ -365,9 +568,10 @@ export function useAppState() {
         }),
       );
 
+      bumpDailyActivity({ flashcardsReviewed: 1 });
       awardXP(rating === 'easy' ? 8 : 5, 'Ôn thẻ từ vựng');
     },
-    [awardXP, setVocab],
+    [awardXP, bumpDailyActivity, setVocab],
   );
 
   const addWritingEvaluation = useCallback(
@@ -387,11 +591,16 @@ export function useAppState() {
       setVocab(STARTER_VOCAB);
       setWritingHistory([]);
       setCompletedGrammarIds([]);
+      setRawCamp({
+        ...DEFAULT_CAMP,
+        dailyActivity: emptyDailyActivity(getLocalDateKey()),
+        migratedBonusGranted: true,
+      });
       if (!keepApiKey) {
         setSettings(DEFAULT_SETTINGS);
       }
     },
-    [setCompletedGrammarIds, setRawStats, setSettings, setVocab, setWritingHistory],
+    [setCompletedGrammarIds, setRawCamp, setRawStats, setSettings, setVocab, setWritingHistory],
   );
 
   const dueVocabCount = useMemo(() => {
@@ -403,8 +612,13 @@ export function useAppState() {
     settings,
     updateSettings,
     stats,
+    camp,
     awardXP,
     fireConfetti,
+    pokeCat,
+    claimDailyQuest,
+    selectOrBuyHat,
+    selectOrBuyBreed,
     vocab,
     dueVocabCount,
     hasWord,

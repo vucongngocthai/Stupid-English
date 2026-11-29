@@ -32,19 +32,19 @@ export const LevelPickerModal: React.FC<LevelPickerModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border-2 border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-[#322217]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="w-full max-w-lg bg-[#FFFDF7] rounded-t-3xl sm:rounded-3xl border-2 border-[#C8AC82] max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="px-5 py-4 border-b-2 border-slate-100 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 bg-[#F6E9CE] border-b-2 border-[#DEC69E] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-2xl bg-[#E8F3DC] text-[#568139] border border-[#C6DFAC] flex items-center justify-center">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-extrabold text-slate-800 text-base leading-tight">
+              <h2 className="font-black text-[#4A3425] text-base leading-tight">
                 Chọn trình độ phù hợp (A1 – C2)
               </h2>
-              <p className="text-xs text-slate-500 font-medium">
+              <p className="text-xs text-[#7E6351] font-semibold">
                 Đọc thử câu ví dụ mẫu để chọn đúng mức bạn muốn học
               </p>
             </div>
@@ -55,7 +55,7 @@ export const LevelPickerModal: React.FC<LevelPickerModalProps> = ({
               tts.stop();
               onClose();
             }}
-            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-xl bg-[#FFFDF7] hover:bg-[#EFE0C2] border border-[#D9BD91] text-[#6E5340] flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

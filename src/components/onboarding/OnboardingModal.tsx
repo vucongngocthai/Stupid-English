@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import { DEFAULT_CAT_NAME } from '../../constants/catCamp';
 import { AVAILABLE_MODELS, CEFR_LEVELS, type ModelOption } from '../../constants/learning';
 import { testApiConnection } from '../../services/gemini';
 import type { CEFRLevel, UserSettings } from '../../types';
@@ -33,6 +34,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [model, setModel] = useState(settings.model || 'gemini-3.8-flash');
   const [discoveredModels, setDiscoveredModels] = useState<ModelOption[]>([]);
   const [selectedLevel, setSelectedLevel] = useState<CEFRLevel>(settings.level);
+  const [catName, setCatName] = useState(settings.catName || DEFAULT_CAT_NAME);
   const [showKey, setShowKey] = useState(false);
 
   const [testing, setTesting] = useState(false);
@@ -100,37 +102,38 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       apiKey: apiKey.trim(),
       model,
       level: selectedLevel,
+      catName: catName.trim().slice(0, 20) || DEFAULT_CAT_NAME,
       onboardingDone: true,
     });
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border-2 border-slate-200 max-h-[94dvh] flex flex-col overflow-hidden shadow-2xl">
-        {/* Hero Header with Derpy Mascot */}
-        <div className="bg-gradient-to-br from-green-500 via-emerald-500 to-teal-600 px-6 py-5 text-white">
-          <div className="flex items-center justify-between">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold">
-              <Sparkles className="w-3.5 h-3.5 fill-amber-300 text-amber-200" />
-              Bước {step}/2 · v2.0
+    <div className="fixed inset-0 z-50 bg-[#322217]/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="w-full max-w-lg bg-[#FFFDF7] rounded-t-3xl sm:rounded-3xl border-2 border-[#C8AC82] max-h-[94dvh] flex flex-col overflow-hidden shadow-2xl">
+        {/* Hero Header with Goofy Chef Cat Mascot */}
+        <div className="bg-gradient-to-br from-[#75A155] via-[#68934A] to-[#537B39] px-6 py-5 text-[#FFFDF7]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/20 text-[11px] font-extrabold whitespace-nowrap">
+              <Sparkles className="w-3.5 h-3.5 fill-[#FFE082] text-[#FFE082]" />
+              Bước {step}/2 · v3.0
             </div>
-            <span className="text-xs font-extrabold text-emerald-100 bg-black/15 px-2.5 py-0.5 rounded-full">
-              crafted by vucongngocthai
+            <span className="text-[11px] font-extrabold text-[#EBF6DF] bg-black/15 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+              by vucongngocthai
             </span>
           </div>
 
           <div className="flex items-center gap-3 mt-3">
-            <div className="w-14 h-14 rounded-2xl bg-white p-1 shadow-md shrink-0 flex items-center justify-center">
-              <img src="/favicon.svg" alt="Derpy Mascot" className="w-full h-full object-cover" />
+            <div className="w-14 h-14 rounded-2xl bg-[#FFFDF7] p-0.5 border-2 border-[#E6D4B2] shadow-md shrink-0 flex items-center justify-center overflow-hidden">
+              <img src="/art/app-icon.webp" alt="Soup Cat Mascot" className="w-full h-full object-cover rounded-[13px]" />
             </div>
             <div>
               <h2 className="text-2xl font-black leading-tight flex items-center gap-1.5">
-                Stupid English 🤪
+                Stupid English 🍲
               </h2>
-              <p className="text-xs text-emerald-50 font-medium">
+              <p className="text-xs text-[#EEF7E5] font-medium">
                 {step === 1
-                  ? 'Học tiếng Anh không quạu · Kết nối Gemini AI miễn phí'
-                  : 'Chọn mức tiếng Anh khớp nhất với bạn (đổi lúc nào cũng được)'}
+                  ? 'Cùng mèo ngáo nấu súp tiếng Anh · Kết nối Gemini AI miễn phí'
+                  : 'Đặt tên bé mèo & chọn trình độ phù hợp với bạn'}
               </p>
             </div>
           </div>
@@ -292,8 +295,22 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             </>
           ) : (
             <>
-              <p className="text-xs text-slate-600 font-semibold leading-relaxed bg-sky-50 border-2 border-sky-100 p-3 rounded-2xl">
-                💡 Đọc nhanh câu ví dụ ở mỗi mức để chọn đúng trình độ bạn thấy vừa sức (AI sẽ tự điều chỉnh độ khó và gợi ý nâng trình khi bạn tiến bộ!).
+              <div className="p-3.5 rounded-2xl bg-[#FBF4E4] border-2 border-[#E2CCA6] space-y-1.5">
+                <label className="block text-xs font-black text-[#4A3425]">
+                  🐾 Đặt tên cho bé mèo Bếp Súp của bạn
+                </label>
+                <input
+                  type="text"
+                  maxLength={20}
+                  value={catName}
+                  onChange={(e) => setCatName(e.target.value)}
+                  placeholder="VD: Mèo Súp, Hoàng Thượng, Béo..."
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#DEC9A6] focus:border-[#739E53] focus:outline-none text-sm font-extrabold bg-[#FFFDF7] text-[#4A3425]"
+                />
+              </div>
+
+              <p className="text-xs text-[#5C4033] font-semibold leading-relaxed bg-[#EEF6E4] border-2 border-[#C8DFB0] p-3 rounded-2xl">
+                💡 Đọc nhanh câu ví dụ ở mỗi mức để chọn đúng trình độ bạn thấy vừa sức (đổi lúc nào cũng được!).
               </p>
 
               <div className="space-y-2.5">
