@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type, type GenerateContentConfig } from '@google/genai';
 import { getLevelMeta, type ModelOption } from '../constants/learning';
 import type {
   CEFRLevel,
@@ -20,6 +20,57 @@ function createClient(apiKey: string): GoogleGenAI {
     throw new Error('Bạn chưa nhập Gemini API Key. Hãy vào Cài đặt để thêm key nhé!');
   }
   return new GoogleGenAI({ apiKey: trimmed });
+}
+
+type FastThinkingStrategy = 'budget-0' | 'level-low' | 'default';
+const modelThinkingStrategyCache = new Map<string, FastThinkingStrategy>();
+
+/**
+ * Call Gemini with minimal/disabled hidden thinking tokens by default so UI replies
+ * take ~1–2s instead of 10–15s, while auto-adapting if a model requires LOW/default thinking.
+ */
+async function generateContentFast(
+  ai: GoogleGenAI,
+  model: string,
+  contents: Parameters<GoogleGenAI['models']['generateContent']>[0]['contents'],
+  config?: GenerateContentConfig,
+) {
+  if (model.toLowerCase().includes('pro')) {
+    return ai.models.generateContent({ model, contents, config });
+  }
+
+  const cached = modelThinkingStrategyCache.get(model);
+  const strategies: FastThinkingStrategy[] = cached
+    ? [cached]
+    : ['budget-0', 'level-low', 'default'];
+
+  let lastErr: unknown;
+  for (const strategy of strategies) {
+    const thinkingConfig =
+      strategy === 'budget-0'
+        ? { thinkingBudget: 0 }
+        : strategy === 'level-low'
+          ? { thinkingLevel: ThinkingLevel.LOW }
+          : undefined;
+
+    try {
+      const res = await ai.models.generateContent({
+        model,
+        contents,
+        config: thinkingConfig ? { ...config, thinkingConfig } : config,
+      });
+      modelThinkingStrategyCache.set(model, strategy);
+      return res;
+    } catch (err) {
+      lastErr = err;
+      const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+      if (msg.includes('thinking') || msg.includes('budget') || msg.includes('400')) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr;
 }
 
 export function parseGeminiError(error: unknown): string {
@@ -194,14 +245,15 @@ export async function testApiConnection(
 }> {
   const tryGenerate = async (targetModel: string) => {
     const ai = createClient(apiKey);
-    const response = await ai.models.generateContent({
-      model: targetModel,
-      contents: 'Reply with strictly one word: OK',
-      config: {
-        maxOutputTokens: 16,
+    const response = await generateContentFast(
+      ai,
+      targetModel,
+      'Reply with strictly one word: OK',
+      {
+        maxOutputTokens: 64,
         temperature: 0,
       },
-    });
+    );
     return Boolean(response.text);
   };
 
@@ -285,9 +337,10 @@ export async function startSpeakingScenario(
   try {
     const ai = createClient(apiKey);
     const levelMeta = getLevelMeta(level);
-    const response = await ai.models.generateContent({
+    const response = await generateContentFast(
+      ai,
       model,
-      contents: `Start an interactive English speaking roleplay.
+      `Start an interactive English speaking roleplay.
 Learner Level: ${level} — ${levelMeta.guidanceEn}
 Your Role: ${scenario.roleAi}
 Scenario Context: ${scenario.contextEn}
@@ -297,7 +350,7 @@ Rules:
 - Provide a natural Vietnamese translation (aiReplyVi).
 - Provide 2 short English reply ideas (replyHints) suitable for ${level} so the user can respond easily.
 - Provide 1-2 useful English words/phrases from your greeting (suggestedWords).`,
-      config: {
+      {
         responseMimeType: 'application/json',
         temperature: 0.8,
         responseSchema: {
@@ -311,7 +364,7 @@ Rules:
           required: ['aiReply', 'aiReplyVi', 'replyHints', 'suggestedWords'],
         },
       },
-    });
+    );
 
     return safeJsonParse<SpeakingStartResponse>(response.text);
   } catch (err) {
@@ -351,9 +404,10 @@ export async function speakingTurnText(
     const ai = createClient(apiKey);
     const levelMeta = getLevelMeta(level);
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentFast(
+      ai,
       model,
-      contents: `You are roleplaying as ${scenario.roleAi}.
+      `You are roleplaying as ${scenario.roleAi}.
 Scenario: ${scenario.contextEn}
 Learner CEFR Level: ${level} (${levelMeta.guidanceEn})
 
@@ -369,7 +423,7 @@ Tasks:
    - Give a concise, warm 1-2 sentence explanation in Vietnamese ("explanationVi").
 3. Extract 2-3 useful English words/phrases from your reply or the natural rewrite ("suggestedWords") so the user can save them to flashcards.
 4. Suggest 2 short English follow-up ideas the learner could say next ("replyHints").`,
-      config: {
+      {
         responseMimeType: 'application/json',
         temperature: 0.7,
         responseSchema: {
@@ -394,7 +448,7 @@ Tasks:
           ],
         },
       },
-    });
+    );
 
     return safeJsonParse<SpeakingTextTurnResponse>(response.text);
   } catch (err) {
@@ -451,9 +505,10 @@ Critical transcription & coaching rules:
 4. Suggest a more natural phrasing for what they said ("naturalRewrite", "isAlreadyNatural", "explanationVi").
 5. Provide 2-3 useful "suggestedWords" and 2 short "replyHints".`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentFast(
+      ai,
       model,
-      contents: [
+      [
         {
           role: 'user',
           parts: [
@@ -467,7 +522,7 @@ Critical transcription & coaching rules:
           ],
         },
       ],
-      config: {
+      {
         responseMimeType: 'application/json',
         temperature: 0.6,
         responseSchema: {
@@ -517,7 +572,7 @@ Critical transcription & coaching rules:
           ],
         },
       },
-    });
+    );
 
     return safeJsonParse<SpeakingAudioTurnResponse>(response.text);
   } catch (err) {
@@ -544,13 +599,14 @@ export async function generateWritingPrompt(
           ? 'Academic paragraph or mini-essay prompt'
           : 'Everyday practical communication (message, short story, email, diary)';
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentFast(
+      ai,
       model,
-      contents: `Generate one engaging English writing prompt for a Vietnamese learner.
+      `Generate one engaging English writing prompt for a Vietnamese learner.
 Learner Level: ${level} (${levelMeta.guidanceEn})
 Writing Mode: ${modeLabel}
 Return a clear topic in English, a helpful Vietnamese tip/outline, and a realistic target word count (e.g. "60–100 từ").`,
-      config: {
+      {
         responseMimeType: 'application/json',
         temperature: 0.9,
         responseSchema: {
@@ -563,7 +619,7 @@ Return a clear topic in English, a helpful Vietnamese tip/outline, and a realist
           required: ['topicEn', 'guidanceVi', 'suggestedWordCount'],
         },
       },
-    });
+    );
 
     return safeJsonParse<{ topicEn: string; guidanceVi: string; suggestedWordCount: string }>(response.text);
   } catch (err) {
@@ -591,9 +647,10 @@ export async function evaluateWriting(
           ? 'Evaluate for academic register, precision, formal cohesion, and clarity. Format "estimatedScore" as "XX/100" and upgrade the rewrite to polished academic English.'
           : 'Evaluate for natural everyday communication, tone, clarity, and idiomatic flow. Format "estimatedScore" as "XX/100" and upgrade the rewrite to sound super natural like a native speaker.';
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentFast(
+      ai,
       model,
-      contents: `You are an expert English Writing Coach for Vietnamese learners.
+      `You are an expert English Writing Coach for Vietnamese learners.
 Learner Current Level: ${level} (${levelMeta.guidanceEn})
 Mode: ${mode} — ${modeInstructions}
 
@@ -609,7 +666,7 @@ Requirements:
 4. Rewrite the entire text into a noticeably stronger, higher-band version ("upgradedFullText").
 5. IMPORTANT: Break that EXACT upgraded text into ordered "upgradedSegments" so that joining all segment.text values reproduces the upgraded passage smoothly (include normal spaces/punctuation!). Mark segments that were upgraded or elevated with "improved": true and a short Vietnamese "noteVi" explaining why it's better; keep unchanged/connecting parts with "improved": false.
 6. Extract 3-5 valuable upgraded words/collocations from the upgraded text into "suggestedWords".`,
-      config: {
+      {
         responseMimeType: 'application/json',
         temperature: 0.4,
         responseSchema: {
@@ -664,7 +721,7 @@ Requirements:
           ],
         },
       },
-    });
+    );
 
     return safeJsonParse<Omit<WritingEvaluation, 'id' | 'createdAt' | 'mode' | 'level' | 'originalText'>>(
       response.text,
@@ -696,9 +753,10 @@ export async function enrichVocabulary(
   try {
     const ai = createClient(apiKey);
     const levelMeta = getLevelMeta(level);
-    const response = await ai.models.generateContent({
+    const response = await generateContentFast(
+      ai,
       model,
-      contents: `Enrich this English word or expression for a Vietnamese learner's flashcard.
+      `Enrich this English word or expression for a Vietnamese learner's flashcard.
 Word/Phrase: "${word.trim()}"
 Learner Level: ${level} (${levelMeta.guidanceEn})
 ${contextSentence ? `Context where the user saw it: "${contextSentence}"` : ''}
@@ -710,7 +768,7 @@ Return:
 - "meaningVi": concise, accurate Vietnamese meaning (matching the context if provided)
 - "exampleEn": one vivid, natural English example sentence calibrated to CEFR ${level}
 - "exampleVi": natural Vietnamese translation of the example sentence`,
-      config: {
+      {
         responseMimeType: 'application/json',
         temperature: 0.3,
         responseSchema: {
@@ -726,7 +784,7 @@ Return:
           required: ['word', 'partOfSpeech', 'ipa', 'meaningVi', 'exampleEn', 'exampleVi'],
         },
       },
-    });
+    );
 
     return safeJsonParse<EnrichedVocabData>(response.text);
   } catch (err) {
@@ -751,9 +809,10 @@ export async function generateVocabQuiz(
       .map((c) => `${c.word} (${c.meaningVi})`)
       .join('; ');
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentFast(
+      ai,
       model,
-      contents: `Create a fun, engaging 5-question English vocabulary quiz for a Vietnamese learner.
+      `Create a fun, engaging 5-question English vocabulary quiz for a Vietnamese learner.
 Learner Level: ${level} (${levelMeta.guidanceEn})
 Target Vocabulary Deck: ${wordList || `High-utility everyday ${level} vocabulary`}
 
@@ -761,7 +820,7 @@ Rules:
 - Mix both "multiple-choice" (meaning/synonym/usage) and "fill-blank" (sentence with "_____" where the learner chooses the best word).
 - Base as many questions as possible directly on the Target Vocabulary Deck; if fewer than 5 words exist in the deck, test those words in varied contexts and supplement with level-${level} collocations.
 - Every question MUST have exactly 4 distinct options (without A/B/C/D prefixes), correctIndex (0-3), targetWord, optional short Vietnamese context hint (contextVi), and a clear Vietnamese explanation (explanationVi).`,
-      config: {
+      {
         responseMimeType: 'application/json',
         temperature: 0.7,
         responseSchema: {
@@ -794,7 +853,7 @@ Rules:
           required: ['questions'],
         },
       },
-    });
+    );
 
     const parsed = safeJsonParse<{ questions: QuizQuestion[] }>(response.text);
     if (!parsed.questions?.length) {
@@ -819,9 +878,10 @@ export async function generateGrammarQuiz(
     const ai = createClient(apiKey);
     const levelMeta = getLevelMeta(level);
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentFast(
+      ai,
       model,
-      contents: `Create a crisp, high-value 5-question English grammar practice quiz for a Vietnamese learner.
+      `Create a crisp, high-value 5-question English grammar practice quiz for a Vietnamese learner.
 Target Grammar Topic: ${topic.titleEn} (${topic.titleVi}) — Target level ${topic.level}
 Learner Current Level: ${level} (${levelMeta.guidanceEn})
 Common Vietnamese trap to test at least once: "${topic.commonMistake.wrong}" -> "${topic.commonMistake.right}"
@@ -829,7 +889,7 @@ Common Vietnamese trap to test at least once: "${topic.commonMistake.wrong}" -> 
 Rules:
 - Include 3 "multiple-choice" fill-in-the-blank sentences (with "_____") and 2 "find-error" questions asking "Chọn câu đúng ngữ pháp nhất:" (where 3 options have realistic learner mistakes and 1 is fully correct).
 - Each question MUST have exactly 4 distinct options (no A/B/C/D prefix), correctIndex (0-3), and a short, clear Vietnamese explanation (explanationVi).`,
-      config: {
+      {
         responseMimeType: 'application/json',
         temperature: 0.7,
         responseSchema: {
@@ -860,7 +920,7 @@ Rules:
           required: ['questions'],
         },
       },
-    });
+    );
 
     const parsed = safeJsonParse<{ questions: GrammarQuestion[] }>(response.text);
     if (!parsed.questions?.length) {
@@ -884,19 +944,20 @@ export async function askGrammarCoach(
 ): Promise<string> {
   try {
     const ai = createClient(apiKey);
-    const response = await ai.models.generateContent({
+    const response = await generateContentFast(
+      ai,
       model,
-      contents: `You are a friendly, witty Vietnamese English tutor ("Stupid English").
+      `You are a friendly, witty Vietnamese English tutor ("Stupid English").
 Grammar Topic: ${topic.titleEn} (${topic.titleVi})
 Learner Level: ${level}
 Learner's question: "${question.trim()}"
 
 Answer in Vietnamese in 3–5 concise sentences with 1–2 clear English examples. Keep it direct, easy to understand, and practical (no fluff).`,
-      config: {
+      {
         temperature: 0.5,
         maxOutputTokens: 450,
       },
-    });
+    );
 
     if (!response.text?.trim()) {
       throw new Error('Gia sư AI chưa trả về câu trả lời. Bạn thử hỏi lại nhé!');
@@ -936,9 +997,10 @@ Tasks:
    - "exampleEn": 1 vivid English sentence referencing what is shown in the image
    - "exampleVi": Vietnamese translation of the example sentence`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentFast(
+      ai,
       model,
-      contents: [
+      [
         {
           role: 'user',
           parts: [
@@ -952,7 +1014,7 @@ Tasks:
           ],
         },
       ],
-      config: {
+      {
         responseMimeType: 'application/json',
         temperature: 0.4,
         responseSchema: {
@@ -979,7 +1041,7 @@ Tasks:
           required: ['sceneSummaryEn', 'sceneSummaryVi', 'items'],
         },
       },
-    });
+    );
 
     const parsed = safeJsonParse<ImageVocabResult>(response.text);
     if (!parsed.items?.length) {
