@@ -26,7 +26,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="flex items-center gap-1.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-[#9DC183] border-2 border-[#759B59] shadow-xs shrink-0 flex items-center justify-center overflow-hidden">
             <img
-              src="/art/app-icon.webp"
+              src="/art/app-icon-v3.webp"
               alt="Stupid English Cat Mascot"
               className="w-full h-full object-cover"
             />

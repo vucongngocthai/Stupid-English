@@ -124,7 +124,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
           <div className="flex items-center gap-3 mt-3">
             <div className="w-14 h-14 rounded-2xl bg-[#FFFDF7] p-0.5 border-2 border-[#E6D4B2] shadow-md shrink-0 flex items-center justify-center overflow-hidden">
-              <img src="/art/app-icon.webp" alt="Soup Cat Mascot" className="w-full h-full object-cover rounded-[13px]" />
+              <img src="/art/app-icon-v3.webp" alt="Soup Cat Mascot" className="w-full h-full object-cover rounded-[13px]" />
             </div>
             <div>
               <h2 className="text-2xl font-black leading-tight flex items-center gap-1.5">

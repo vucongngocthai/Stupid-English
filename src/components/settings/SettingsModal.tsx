@@ -110,7 +110,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="px-5 py-4 bg-[#F6E9CE] border-b-2 border-[#DEC69E] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl overflow-hidden shadow-xs shrink-0 border-2 border-[#759B59]">
-              <img src="/art/app-icon.webp" alt="Mascot" className="w-full h-full object-cover" />
+              <img src="/art/app-icon-v3.webp" alt="Mascot" className="w-full h-full object-cover" />
             </div>
             <div>
               <h2 className="text-base font-black text-[#4A3425] leading-tight">

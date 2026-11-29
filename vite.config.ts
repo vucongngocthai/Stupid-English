@@ -9,7 +9,12 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+      includeAssets: [
+        'favicon-v3.svg',
+        'apple-touch-icon-v3.png',
+        'pwa-192x192-v3.png',
+        'pwa-512x512-v3.png',
+      ],
       manifest: {
         name: 'Stupid English — Học Tiếng Anh Không Quạu',
         short_name: 'Stupid English',
@@ -25,19 +30,19 @@ export default defineConfig({
         categories: ['education', 'entertainment'],
         icons: [
           {
-            src: 'pwa-192x192.png',
+            src: 'pwa-192x192-v3.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: 'pwa-512x512.png',
+            src: 'pwa-512x512-v3.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: 'pwa-512x512.png',
+            src: 'pwa-512x512-v3.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
