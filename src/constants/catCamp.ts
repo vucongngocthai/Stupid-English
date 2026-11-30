@@ -177,20 +177,20 @@ export const SASS_LEVEL_META: {
   {
     id: 'gentle',
     labelVi: 'Dịu dàng',
-    emoji: '😇',
-    descVi: 'Nhắc nhẹ nhàng, cổ vũ đáng yêu không quạu',
+    emoji: '🤍',
+    descVi: 'Ấm áp, tinh tế, động viên nhẹ nhàng và chân thành',
   },
   {
     id: 'sassy',
     labelVi: 'Cà khịa nhẹ',
     emoji: '😼',
-    descVi: 'Cạnh khoé duyên dáng, vừa khen vừa khịa (Mặc định)',
+    descVi: 'Tỉnh bơ, chọc ngoáy duyên dáng kiểu bạn thân',
   },
   {
     id: 'savage',
-    labelVi: 'Hoàng thượng cục súc',
-    emoji: '🔥',
-    descVi: 'Xéo sắc tới bến, vả tỉnh cơn lười ngay lập tức',
+    labelVi: 'Xéo sắc',
+    emoji: '🗡️',
+    descVi: 'Lạnh lùng, mỉa mai sắc lẹm, nói ít đau nhiều',
   },
 ];
 

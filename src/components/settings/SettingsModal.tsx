@@ -18,7 +18,7 @@ import {
 import { DEFAULT_CAT_NAME, SASS_LEVEL_META } from '../../constants/catCamp';
 import { AVAILABLE_MODELS, CEFR_LEVELS, type ModelOption } from '../../constants/learning';
 import { testApiConnection } from '../../services/gemini';
-import type { CatSassLevel, CEFRLevel, UserSettings } from '../../types';
+import type { CatSassLevel, CEFRLevel, FontSizeScale, UserSettings } from '../../types';
 import { Button3D } from '../common/Button3D';
 
 interface SettingsModalProps {
@@ -36,6 +36,15 @@ const TTS_RATES = [
   { value: 0.8, label: '0.8x Chậm' },
   { value: 1, label: '1.0x Chuẩn' },
   { value: 1.15, label: '1.15x Nhanh' },
+];
+const FONT_SIZE_OPTIONS: {
+  id: FontSizeScale;
+  labelVi: string;
+  samplePx: string;
+}[] = [
+  { id: 'normal', labelVi: 'Vừa', samplePx: '14px' },
+  { id: 'large', labelVi: 'To', samplePx: '17px' },
+  { id: 'xlarge', labelVi: 'Rất to', samplePx: '20px' },
 ];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -275,6 +284,83 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }`}
                 />
               </button>
+            </div>
+          </section>
+
+          {/* Display Accessibility: Font Size & Bold High-Contrast Text */}
+          <section className="p-3.5 rounded-2xl bg-[#F4F8EE] border-2 border-[#C8DFB0] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#3F6924]">
+                👁️ Cỡ chữ & Độ đậm dễ đọc
+              </h3>
+              <span className="text-[10px] font-extrabold text-[#568139] bg-white px-2 py-0.5 rounded-full border border-[#C8DFB0]">
+                Hỗ trợ mắt kém
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#4A3425]">Kích thước chữ toàn ứng dụng</label>
+              <div className="grid grid-cols-3 gap-2">
+                {FONT_SIZE_OPTIONS.map((opt) => {
+                  const active = (settings.fontSize ?? 'normal') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onUpdateSettings({ fontSize: opt.id })}
+                      className={`py-2 px-2 rounded-xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+                        active
+                          ? 'bg-[#739E53] border-[#4F7434] text-white font-black'
+                          : 'bg-white border-[#D3E3C2] text-[#4A3425] font-bold hover:border-[#9EC27D]'
+                      }`}
+                    >
+                      <span
+                        style={{ fontSize: opt.samplePx }}
+                        className="leading-none font-black"
+                      >
+                        Aa
+                      </span>
+                      <span className="text-[11px] mt-1 leading-tight">{opt.labelVi}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 bg-white px-3 py-2.5 rounded-xl border border-[#D3E3C2]">
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-[#4A3425]">
+                  In đậm chữ & tăng độ tương phản
+                </p>
+                <p className="text-[11px] text-[#6E5340] font-medium">
+                  Chữ dày, đậm nét và rõ hơn hẳn cho người mỏi mắt hoặc mắt kém
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({ boldText: !settings.boldText })}
+                aria-label="Bật tắt chế độ chữ in đậm"
+                className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
+                  settings.boldText ? 'bg-[#739E53]' : 'bg-[#D5C3A5]'
+                }`}
+              >
+                <div
+                  className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    settings.boldText ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Live Typography Preview */}
+            <div className="p-3 rounded-xl bg-[#FFFDF7] border border-dashed border-[#B7D29B] space-y-0.5">
+              <p className="text-[11px] font-bold text-[#6E5340]">Xem trước trực tiếp:</p>
+              <p className="text-sm font-bold text-[#4A3425]">
+                Practice makes perfect <span className="font-mono text-sky-700 text-xs">/ˈpræk.tɪs/</span>
+              </p>
+              <p className="text-xs text-[#6E5340]">
+                Có công mài sắt, có ngày nên kim — dễ nhìn, rõ từng nét chữ.
+              </p>
             </div>
           </section>
 

@@ -8,6 +8,8 @@ export type SRSRating = 'hard' | 'good' | 'easy';
 
 export type CatSassLevel = 'gentle' | 'sassy' | 'savage';
 
+export type FontSizeScale = 'normal' | 'large' | 'xlarge';
+
 export type CatBreedId = 'cheese' | 'calico' | 'tuxedo' | 'siamese' | 'russian' | 'white';
 
 export type CatHatId =
@@ -64,6 +66,8 @@ export interface UserSettings {
   catName?: string;
   catSassLevel?: CatSassLevel;
   catIslandEnabled?: boolean;
+  fontSize?: FontSizeScale;
+  boldText?: boolean;
 }
 
 export interface UserStats {

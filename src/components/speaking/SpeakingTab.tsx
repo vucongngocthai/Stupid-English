@@ -514,7 +514,7 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
               value={customTopic}
               onChange={(e) => setCustomTopic(e.target.value)}
               placeholder="Nhập tình huống bạn muốn luyện..."
-              className="flex-1 px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold bg-slate-50 focus:bg-white"
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold bg-slate-50 focus:bg-white"
             />
             <Button3D type="submit" variant="emerald" size="md" disabled={!customTopic.trim()}>
               Vào vai
@@ -911,7 +911,12 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
                   />
                   <div className="min-w-0">
                     <span className="text-[10px] font-black text-[#8A5A2B] uppercase tracking-wide">
-                      🐾 {settings.catName || DEFAULT_CAT_NAME} cà khịa:
+                      🐾 {settings.catName || DEFAULT_CAT_NAME}{' '}
+                      {settings.catSassLevel === 'gentle'
+                        ? 'nhắn nhủ:'
+                        : settings.catSassLevel === 'savage'
+                          ? 'nhận xét:'
+                          : 'cà khịa:'}
                     </span>
                     <p className="font-bold text-[#4A3425] leading-snug mt-0.5">
                       “{msg.catRoastVi}”
@@ -1127,7 +1132,7 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
                 ? 'Chữ đang hiện ra đây — bạn sửa lại rồi bấm Gửi...'
                 : 'Gõ hoặc sửa câu trả lời tiếng Anh rồi bấm Gửi...'
             }
-            className="flex-1 px-4 py-2.5 rounded-2xl border-2 border-slate-200 bg-white focus:border-emerald-500 focus:outline-none text-sm font-semibold"
+            className="flex-1 min-w-0 px-4 py-2.5 rounded-2xl border-2 border-slate-200 bg-white focus:border-emerald-500 focus:outline-none text-sm font-semibold"
           />
           <button
             type="submit"

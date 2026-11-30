@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Moon, Pencil, Shirt, Sparkles, Sun } from 'lucide-react';
 import { DEFAULT_CAT_NAME, SASS_LEVEL_META } from '../../constants/catCamp';
-import { MOOD_DIRECT_QUIPS, pickContextQuip, pickPokeQuip } from '../../constants/catDialogue';
+import { pickContextQuip, pickMoodQuip, pickPokeQuip } from '../../constants/catDialogue';
 import type {
   ActiveTab,
   CatBreedId,
@@ -134,7 +134,7 @@ export const CatCampScene: React.FC<CatCampSceneProps> = ({
     setBoinging(false);
     window.requestAnimationFrame(() => setBoinging(true));
     setHeartPopKey(Date.now());
-    setPokeOverride({ text: MOOD_DIRECT_QUIPS[mood], mood });
+    setPokeOverride({ text: pickMoodQuip(mood, sassLevel), mood });
     window.setTimeout(() => setBoinging(false), 520);
   };
 

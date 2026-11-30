@@ -446,7 +446,12 @@ export const WritingTab: React.FC<WritingTabProps> = ({
               />
               <div className="min-w-0">
                 <p className="text-[10px] font-black text-[#8A5A2B] uppercase tracking-wider">
-                  🐾 {settings.catName || DEFAULT_CAT_NAME} chấm bài xong phán:
+                  🐾 {settings.catName || DEFAULT_CAT_NAME}{' '}
+                  {settings.catSassLevel === 'gentle'
+                    ? 'nhắn nhủ sau khi đọc bài:'
+                    : settings.catSassLevel === 'savage'
+                      ? 'phán xét bài viết:'
+                      : 'chấm bài xong nhận xét:'}
                 </p>
                 <p className="font-extrabold text-[#4A3425] text-[13px] leading-snug mt-0.5">
                   “{result.catRoastVi}”

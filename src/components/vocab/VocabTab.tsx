@@ -604,9 +604,15 @@ export const VocabTab: React.FC<VocabTabProps> = ({
                   setError(null);
                 }}
                 placeholder="Nhập từ hoặc cụm từ (vd: resilient, get over)..."
-                className="flex-1 px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold bg-slate-50 focus:bg-white"
+                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold bg-slate-50 focus:bg-white"
               />
-              <Button3D type="submit" variant="emerald" size="md" disabled={adding || !newWord.trim()}>
+              <Button3D
+                type="submit"
+                variant="emerald"
+                size="md"
+                disabled={adding || !newWord.trim()}
+                className="shrink-0"
+              >
                 {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                 {adding ? 'Đang tra...' : 'Thêm'}
               </Button3D>
@@ -813,8 +819,8 @@ export const VocabTab: React.FC<VocabTabProps> = ({
 
           {/* Search, Due Filter & Hide Meaning Toggle */}
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5">
-              <div className="relative flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="relative flex-1 min-w-[130px]">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -1040,7 +1046,7 @@ export const VocabTab: React.FC<VocabTabProps> = ({
 
               {/* 3D Flip Card */}
               <div
-                className="perspective-1000 w-full h-80 cursor-pointer select-none"
+                className="perspective-1000 w-full h-80 flashcard-3d-box cursor-pointer select-none"
                 onClick={() => setIsFlipped((f) => !f)}
               >
                 <div
@@ -1081,7 +1087,7 @@ export const VocabTab: React.FC<VocabTabProps> = ({
                   </div>
 
                   {/* BACK FACE */}
-                  <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-sky-50 border-2 border-b-[6px] border-sky-300 shadow-md p-6 flex flex-col justify-between">
+                  <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-sky-50 border-2 border-b-[6px] border-sky-300 shadow-md p-5 flex flex-col justify-between gap-2.5 overflow-y-auto">
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-xs font-extrabold text-slate-400 uppercase">Nghĩa tiếng Việt</p>

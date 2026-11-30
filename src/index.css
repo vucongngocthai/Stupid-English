@@ -351,6 +351,115 @@
   animation: drawer-slide-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* ============================================================================
+   Accessibility: Font Size Scaling & High-Contrast Bold Mode (0 tokens!)
+   Scales Tailwind v4 --text-* variables cleanly without bloating mobile spacing
+   ============================================================================ */
+html[data-font-scale='large'] {
+  --text-xs: 0.875rem;      /* 12px -> 14px */
+  --text-sm: 1rem;          /* 14px -> 16px */
+  --text-base: 1.125rem;    /* 16px -> 18px */
+  --text-lg: 1.25rem;       /* 18px -> 20px */
+  --text-xl: 1.375rem;      /* 20px -> 22px */
+  --text-2xl: 1.625rem;     /* 24px -> 26px */
+  --text-3xl: 2rem;         /* 30px -> 32px */
+  --text-4xl: 2.375rem;     /* 36px -> 38px */
+}
+
+html[data-font-scale='xlarge'] {
+  --text-xs: 1rem;          /* 12px -> 16px */
+  --text-sm: 1.125rem;      /* 14px -> 18px */
+  --text-base: 1.25rem;     /* 16px -> 20px */
+  --text-lg: 1.375rem;      /* 18px -> 22px */
+  --text-xl: 1.5rem;        /* 20px -> 24px */
+  --text-2xl: 1.75rem;      /* 24px -> 28px */
+  --text-3xl: 2.125rem;     /* 30px -> 34px */
+  --text-4xl: 2.5rem;       /* 36px -> 40px */
+}
+
+/* Scale tiny arbitrary pixel captions in content & modals while keeping TopBar/BottomNav tidy */
+html[data-font-scale='large'] .text-\[10px\],
+html[data-font-scale='large'] .text-\[10\.5px\] {
+  font-size: 12px;
+}
+html[data-font-scale='large'] .text-\[11px\] {
+  font-size: 13px;
+}
+html[data-font-scale='large'] .text-\[12\.5px\],
+html[data-font-scale='large'] .text-\[13px\] {
+  font-size: 15px;
+}
+
+html[data-font-scale='xlarge'] .text-\[10px\],
+html[data-font-scale='xlarge'] .text-\[10\.5px\] {
+  font-size: 13.5px;
+}
+html[data-font-scale='xlarge'] .text-\[11px\] {
+  font-size: 14.5px;
+}
+html[data-font-scale='xlarge'] .text-\[12\.5px\],
+html[data-font-scale='xlarge'] .text-\[13px\] {
+  font-size: 16.5px;
+}
+
+/* Keep fixed header & 5-column bottom nav compact so 375px screens never overflow */
+html[data-font-scale='large'] :is(header, nav) .text-\[10px\],
+html[data-font-scale='xlarge'] :is(header, nav) .text-\[10px\] {
+  font-size: 11px;
+}
+html[data-font-scale='large'] header .text-\[11px\],
+html[data-font-scale='xlarge'] header .text-\[11px\] {
+  font-size: 12px;
+}
+html[data-font-scale='large'] header .text-\[13px\],
+html[data-font-scale='xlarge'] header .text-\[13px\] {
+  font-size: 14px;
+}
+
+/* Give 3D Flashcards extra vertical room when larger font sizes are enabled */
+html[data-font-scale='large'] .flashcard-3d-box {
+  height: 22.5rem;
+}
+html[data-font-scale='xlarge'] .flashcard-3d-box {
+  height: 27.5rem;
+}
+
+/* Accessibility: Bold & High-Contrast Text Mode */
+html[data-bold-text='true'] {
+  --font-weight-medium: 700;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
+  --font-weight-extrabold: 900;
+  --font-weight-black: 900;
+  --soup-ink: #24160c;
+  --soup-muted: #463020;
+}
+
+html[data-bold-text='true'] body {
+  font-weight: 700;
+  color: #24160c;
+}
+
+html[data-bold-text='true'] :is(p, span, li, a, label, input, textarea, button) {
+  font-weight: 700;
+}
+
+html[data-bold-text='true'] :is(.font-bold, .font-extrabold, .font-black, h1, h2, h3, h4, strong) {
+  font-weight: 900;
+}
+
+html[data-bold-text='true'] :is(
+  .text-slate-400,
+  .text-slate-500,
+  .text-slate-600,
+  .text-\[\#7E6351\],
+  .text-\[\#8E735E\],
+  .text-\[\#9A8168\],
+  .text-\[\#9B816A\]
+) {
+  color: #3d281a;
+}
+
 /* Subtle warm custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

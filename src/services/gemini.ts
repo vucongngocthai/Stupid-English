@@ -17,13 +17,15 @@ import type {
 
 function catRoastPromptRule(catName?: string, sassLevel: CatSassLevel = 'sassy'): string {
   const name = catName?.trim() || 'Mèo Ngáo';
+  const antiCringe =
+    'Sound completely natural like a real modern Vietnamese person — NEVER use cheesy roleplay clichés ("meo meo", "sen ơi", "trẫm", "nồi súp", "Happy happy") and NEVER yell in ALL-CAPS or spam exclamation marks/emojis.';
   if (sassLevel === 'gentle') {
-    return `"catRoastVi": 1 short cute encouraging Vietnamese sentence (<=16 words) from a goofy soup-chef cat named "${name}" praising or gently cheering the learner.`;
+    return `"catRoastVi": 1 short, genuinely warm & calm Vietnamese sentence (<=18 words) from a gentle study-buddy cat named "${name}" encouraging the learner sincerely (xưng "mình/bạn"). ${antiCringe}`;
   }
   if (sassLevel === 'savage') {
-    return `"catRoastVi": 1 short, sharply witty tsundere Vietnamese roast (<=16 words, hilarious never hateful) from an arrogant cat boss named "${name}" teasing the learner's specific mistake or score.`;
+    return `"catRoastVi": 1 short, ice-cold deadpan sarcastic Vietnamese comment (<=18 words — "xéo sắc, mỉa mai tinh tế, nói ít đau nhiều", witty & cutting about their exact mistake/score, never abusive) from a sharp-tongued cat named "${name}". ${antiCringe}`;
   }
-  return `"catRoastVi": 1 short, playfully sarcastic Vietnamese quip (<=16 words, funny & warm) from a goofy sassy soup-chef cat named "${name}" reacting to what the learner just did.`;
+  return `"catRoastVi": 1 short, dry, witty Vietnamese banter line (<=18 words, playful deadpan teasing like a close friend reacting to what the learner just said/wrote) from a cheeky cat named "${name}". ${antiCringe}`;
 }
 
 function createClient(apiKey: string): GoogleGenAI {

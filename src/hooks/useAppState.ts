@@ -58,6 +58,8 @@ const DEFAULT_SETTINGS: UserSettings = {
   catName: DEFAULT_CAT_NAME,
   catSassLevel: 'sassy',
   catIslandEnabled: true,
+  fontSize: 'normal',
+  boldText: false,
 };
 
 const DEFAULT_STATS: UserStats = {
@@ -108,6 +110,8 @@ export function useAppState() {
           : rawSettings.catName,
       catSassLevel: rawSettings.catSassLevel ?? 'sassy',
       catIslandEnabled: rawSettings.catIslandEnabled ?? true,
+      fontSize: rawSettings.fontSize ?? 'normal',
+      boldText: rawSettings.boldText ?? false,
     };
     if (RETIRED_MODELS.has(merged.model)) {
       return { ...merged, model: DEFAULT_SETTINGS.model };
@@ -133,6 +137,14 @@ export function useAppState() {
 
   const todayKey = getLocalDateKey();
   const yesterdayKey = getOffsetDateKey(-1);
+
+  // Sync accessibility display settings (font size + bold high-contrast text) onto <html>
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.dataset.fontScale = settings.fontSize ?? 'normal';
+    root.dataset.boldText = settings.boldText ? 'true' : 'false';
+  }, [settings.fontSize, settings.boldText]);
 
   // One-time welcome dried-fish bonus for returning v2.0 learners who already earned XP
   useEffect(() => {

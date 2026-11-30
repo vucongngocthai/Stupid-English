@@ -609,7 +609,7 @@ export const GrammarTab: React.FC<GrammarTabProps> = ({
             onChange={(e) => setAskInput(e.target.value)}
             disabled={askLoading}
             placeholder="Ví dụ: Khi nào dùng since, khi nào dùng for?"
-            className="flex-1 px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-400 focus:outline-none text-xs sm:text-sm font-semibold"
+            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-400 focus:outline-none text-xs sm:text-sm font-semibold"
           />
           <button
             type="submit"
