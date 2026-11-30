@@ -2,18 +2,23 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  AudioLines,
   BookmarkCheck,
   BookmarkPlus,
   BookOpen,
   Camera,
   CheckCircle2,
+  Eye,
+  EyeOff,
   ImagePlus,
   Layers,
   Loader2,
+  Mic,
   Plus,
   RotateCw,
   Search,
   Sparkles,
+  Square,
   Trash2,
   Trophy,
   Volume2,
@@ -21,9 +26,17 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
+import { useAudioRecorder } from '../../hooks/useAudioRecorder';
+import { useSpeechRecognition } from '../../hooks/useSpeechRecognition';
 import { useTextToSpeech } from '../../hooks/useTextToSpeech';
-import { extractVocabFromImage, generateVocabQuiz } from '../../services/gemini';
+import {
+  evaluateWordPronunciation,
+  extractVocabFromImage,
+  generateVocabQuiz,
+} from '../../services/gemini';
 import type {
+  CatActivityEvent,
+  CatIslandPopup,
   ExtractedVocabItem,
   ImageVocabResult,
   QuizQuestion,
@@ -35,6 +48,74 @@ import { compressImageToBase64 } from '../../utils/imageUtils';
 import { Button3D } from '../common/Button3D';
 
 type VocabSubTab = 'deck' | 'flashcards' | 'quiz';
+
+interface FlashcardPronResult {
+  mode: 'stt' | 'ai';
+  score: number;
+  passed: boolean;
+  heard: string;
+  tipVi: string;
+}
+
+function normalizeWord(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[^a-z0-9'\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return dp[m][n];
+}
+
+function scoreQuickSpeech(spokenRaw: string, targetRaw: string): FlashcardPronResult {
+  const spoken = normalizeWord(spokenRaw);
+  const target = normalizeWord(targetRaw);
+  if (!spoken) {
+    return {
+      mode: 'stt',
+      score: 0,
+      passed: false,
+      heard: '(Chưa nghe rõ)',
+      tipVi: 'Hãy bấm lại và đọc to, rõ gần micro hơn nhé!',
+    };
+  }
+  if (spoken === target || spoken.split(' ').includes(target)) {
+    return {
+      mode: 'stt',
+      score: 96,
+      passed: true,
+      heard: spokenRaw.trim(),
+      tipVi: 'Nhận diện chuẩn xác! Phát âm rất rõ ràng.',
+    };
+  }
+  const dist = levenshtein(spoken, target);
+  const maxLen = Math.max(spoken.length, target.length, 1);
+  const ratio = Math.max(0, 1 - dist / maxLen);
+  const score = Math.round(ratio * 100);
+  const passed = score >= 82;
+  return {
+    mode: 'stt',
+    score,
+    passed,
+    heard: spokenRaw.trim(),
+    tipVi: passed
+      ? 'Đọc khá chuẩn! Chú ý giữ rõ trọng âm và âm cuối nhé.'
+      : `Máy nghe thành "${spokenRaw.trim()}" thay vì "${targetRaw}". Nghe lại loa mẫu rồi thử đọc chậm rõ từng âm nhé!`,
+  };
+}
 
 interface VocabTabProps {
   settings: UserSettings;
@@ -53,6 +134,10 @@ interface VocabTabProps {
   ) => { addedCount: number; skippedCount: number };
   onDeleteWord: (id: string) => void;
   onReviewCard: (id: string, rating: SRSRating) => void;
+  onCatActivity?: (
+    event: CatActivityEvent,
+    options?: { extra?: string; badge?: string; accent?: CatIslandPopup['accent'] },
+  ) => void;
   onAwardQuizXP: (xp: number, message: string) => void;
   onOpenSettings: () => void;
 }
@@ -78,6 +163,7 @@ export const VocabTab: React.FC<VocabTabProps> = ({
   onAddBulkWords,
   onDeleteWord,
   onReviewCard,
+  onCatActivity,
   onAwardQuizXP,
   onOpenSettings,
 }) => {
@@ -86,6 +172,8 @@ export const VocabTab: React.FC<VocabTabProps> = ({
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState('');
   const [onlyDue, setOnlyDue] = useState(false);
+  const [hideMeanings, setHideMeanings] = useState(false);
+  const [revealedCardIds, setRevealedCardIds] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
 
   // Image Vocab Scanner state
@@ -102,6 +190,15 @@ export const VocabTab: React.FC<VocabTabProps> = ({
   const [isFlipped, setIsFlipped] = useState(false);
   const [sessionReviewed, setSessionReviewed] = useState(0);
 
+  // Flashcard 3D Pronunciation Practice state (BOTH 0-token STT + AI Audio Check for iOS & Android)
+  const stt = useSpeechRecognition();
+  const recorder = useAudioRecorder();
+  const [pronCheckingAI, setPronCheckingAI] = useState(false);
+  const [pronResult, setPronResult] = useState<FlashcardPronResult | null>(null);
+  const [pronError, setPronError] = useState<string | null>(null);
+  const sttBufferRef = useRef('');
+  const wasListeningRef = useRef(false);
+
   // AI Quiz state
   const [quizLoading, setQuizLoading] = useState(false);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
@@ -109,6 +206,7 @@ export const VocabTab: React.FC<VocabTabProps> = ({
   const [quizSelected, setQuizSelected] = useState<number | null>(null);
   const [quizChecked, setQuizChecked] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
+  const [quizStreak, setQuizStreak] = useState(0);
   const [quizDone, setQuizDone] = useState(false);
 
   const tts = useTextToSpeech(settings.ttsRate);
@@ -145,6 +243,117 @@ export const VocabTab: React.FC<VocabTabProps> = ({
   }, [dueCards, practiceAllMode, vocab]);
 
   const currentCard = flashcardQueue[cardIndex] ?? null;
+
+  // Reset pronunciation feedback whenever moving to another flashcard
+  useEffect(() => {
+    setPronResult(null);
+    setPronError(null);
+    sttBufferRef.current = '';
+    if (stt.isListening) stt.stopListening();
+    if (recorder.isRecording) recorder.cancelRecording();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentCard?.id, subTab]);
+
+  // Auto-evaluate spoken quick-check when STT stops cleanly (important on mobile Safari/Chrome!)
+  useEffect(() => {
+    if (wasListeningRef.current && !stt.isListening && currentCard) {
+      const spoken = sttBufferRef.current.trim();
+      if (spoken) {
+        const res = scoreQuickSpeech(spoken, currentCard.word);
+        setPronResult(res);
+        onCatActivity?.(res.passed ? 'pronunciationPass' : 'pronunciationFail', {
+          extra: currentCard.word,
+          badge: res.passed ? `Chuẩn ${res.score}%` : `Nghe: "${res.heard}"`,
+        });
+      }
+    }
+    wasListeningRef.current = stt.isListening;
+  }, [currentCard, onCatActivity, stt.isListening]);
+
+  const handleToggleQuickPron = () => {
+    if (!currentCard) return;
+    setPronError(null);
+    stt.clearError();
+    recorder.clearError();
+    tts.stop();
+
+    if (recorder.isRecording) {
+      recorder.cancelRecording();
+    }
+
+    if (stt.isListening) {
+      stt.stopListening();
+      return;
+    }
+
+    if (!stt.isSupported) {
+      setPronError(
+        'Trình duyệt này chưa bật nhận diện 0-token. Bạn bấm nút "AI nghe kỹ" bên cạnh — hoạt động mượt trên cả iPhone & Android nhé!',
+      );
+      return;
+    }
+
+    setPronResult(null);
+    sttBufferRef.current = '';
+    stt.startListening((live) => {
+      sttBufferRef.current = live;
+      // Instant auto-complete when the target word is matched cleanly!
+      const normalizedLive = normalizeWord(live);
+      const normalizedTarget = normalizeWord(currentCard.word);
+      if (
+        normalizedLive === normalizedTarget ||
+        normalizedLive.split(' ').includes(normalizedTarget)
+      ) {
+        stt.stopListening();
+      }
+    }, 'en-US');
+  };
+
+  const handleToggleAIPron = async () => {
+    if (!currentCard || pronCheckingAI) return;
+    setPronError(null);
+    stt.clearError();
+    recorder.clearError();
+    tts.stop();
+
+    if (stt.isListening) {
+      stt.stopListening();
+    }
+
+    if (!recorder.isRecording) {
+      if (!settings.apiKey.trim()) {
+        setPronError('Cần nhập Gemini API Key trong Cài đặt để dùng chế độ AI nghe kỹ nhé!');
+        return;
+      }
+      setPronResult(null);
+      await recorder.startRecording();
+      return;
+    }
+
+    const recorded = await recorder.stopRecording();
+    if (!recorded) return;
+
+    setPronCheckingAI(true);
+    try {
+      const res = await evaluateWordPronunciation(
+        settings.apiKey,
+        settings.model,
+        currentCard.word,
+        currentCard.ipa,
+        recorded.base64,
+        recorded.mimeType,
+      );
+      setPronResult({ mode: 'ai', ...res });
+      onCatActivity?.(res.passed ? 'pronunciationPass' : 'pronunciationFail', {
+        extra: currentCard.word,
+        badge: `AI chấm ${res.score}/100`,
+      });
+    } catch (err) {
+      setPronError(err instanceof Error ? err.message : 'Không thể chấm phát âm lúc này.');
+    } finally {
+      setPronCheckingAI(false);
+    }
+  };
 
   const handleAddWord = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -214,9 +423,16 @@ export const VocabTab: React.FC<VocabTabProps> = ({
   const handleRateCard = (rating: SRSRating) => {
     if (!currentCard) return;
     tts.stop();
+    const ratedWord = currentCard.word;
     onReviewCard(currentCard.id, rating);
     setIsFlipped(false);
     setSessionReviewed((c) => c + 1);
+
+    if (rating === 'hard') {
+      onCatActivity?.('flashcardHard', { extra: ratedWord, badge: 'Quên rồi 😓' });
+    } else if (rating === 'easy') {
+      onCatActivity?.('flashcardEasy', { extra: ratedWord, badge: 'Thuộc làu ✨' });
+    }
 
     if (practiceAllMode) {
       if (cardIndex + 1 < flashcardQueue.length) {
@@ -240,6 +456,7 @@ export const VocabTab: React.FC<VocabTabProps> = ({
     setQuizLoading(true);
     setQuizDone(false);
     setQuizScore(0);
+    setQuizStreak(0);
     setQuizIndex(0);
     setQuizSelected(null);
     setQuizChecked(false);
@@ -262,6 +479,17 @@ export const VocabTab: React.FC<VocabTabProps> = ({
       setQuizChecked(true);
       if (quizSelected === q.correctIndex) {
         setQuizScore((s) => s + 1);
+        const nextStreak = quizStreak + 1;
+        setQuizStreak(nextStreak);
+        if (nextStreak > 0 && nextStreak % 3 === 0) {
+          onCatActivity?.('quizCombo', {
+            extra: String(nextStreak),
+            badge: `Combo x${nextStreak} 🔥`,
+          });
+        }
+      } else {
+        setQuizStreak(0);
+        onCatActivity?.('quizWrong', { badge: 'Sai mất rồi!' });
       }
       return;
     }
@@ -275,6 +503,11 @@ export const VocabTab: React.FC<VocabTabProps> = ({
       const finalScore = quizScore;
       const xpEarned = Math.max(15, finalScore * 6 + 5);
       onAwardQuizXP(xpEarned, `Hoàn thành bài tập AI (${finalScore}/${quizQuestions.length})`);
+      const passedWell = finalScore >= Math.ceil(quizQuestions.length * 0.6);
+      onCatActivity?.(passedWell ? 'quizFinishHigh' : 'quizFinishLow', {
+        extra: `${finalScore}/${quizQuestions.length}`,
+        badge: `Xong ${finalScore}/${quizQuestions.length}`,
+      });
     }
   };
 
@@ -578,29 +811,55 @@ export const VocabTab: React.FC<VocabTabProps> = ({
             )}
           </div>
 
-          {/* Search & Due Filter */}
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm từ vựng..."
-                className="w-full pl-9 pr-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-semibold focus:border-sky-400 focus:outline-none"
-              />
+          {/* Search, Due Filter & Hide Meaning Toggle */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Tìm từ vựng..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-semibold focus:border-sky-400 focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setOnlyDue((v) => !v)}
+                className={`px-2.5 py-2 rounded-xl border-2 text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0 ${
+                  onlyDue
+                    ? 'bg-rose-50 border-rose-300 text-rose-600'
+                    : 'bg-white border-slate-200 text-slate-500'
+                }`}
+              >
+                Đến hạn ({dueCards.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHideMeanings((v) => {
+                    const next = !v;
+                    if (!next) setRevealedCardIds({});
+                    return next;
+                  });
+                }}
+                title="Ẩn nghĩa tiếng Việt để tự kiểm tra trí nhớ"
+                className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border-2 text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0 transition-colors ${
+                  hideMeanings
+                    ? 'bg-amber-50 border-amber-400 text-amber-800'
+                    : 'bg-white border-slate-200 text-slate-500 hover:border-amber-300'
+                }`}
+              >
+                {hideMeanings ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                <span>{hideMeanings ? 'Đang ẩn' : 'Ẩn nghĩa'}</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setOnlyDue((v) => !v)}
-              className={`px-3 py-2 rounded-xl border-2 text-xs font-extrabold whitespace-nowrap cursor-pointer ${
-                onlyDue
-                  ? 'bg-rose-50 border-rose-300 text-rose-600'
-                  : 'bg-white border-slate-200 text-slate-500'
-              }`}
-            >
-              Đến hạn ({dueCards.length})
-            </button>
+            {hideMeanings && (
+              <p className="text-[11px] font-bold text-amber-800 bg-amber-50/90 border border-amber-200 rounded-xl px-3 py-1.5">
+                👁️ Chế độ tự kiểm tra đang bật — chạm vào ô bị che trên từng từ để xem nghĩa!
+              </p>
+            )}
           </div>
 
           {/* Card List */}
@@ -616,10 +875,15 @@ export const VocabTab: React.FC<VocabTabProps> = ({
             <div className="space-y-2.5">
               {filteredDeck.map((card) => {
                 const reviewMeta = formatNextReview(card.nextReviewAt);
+                const isMeaningHidden = hideMeanings && !revealedCardIds[card.id];
+                const isSpeakingExample = tts.speakingId === `ex-${card.id}`;
+                const toggleReveal = () =>
+                  setRevealedCardIds((prev) => ({ ...prev, [card.id]: !prev[card.id] }));
+
                 return (
                   <div key={card.id} className="duo-card p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="text-base font-black text-slate-800">{card.word}</h3>
                           <span className="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700 text-[10px] font-extrabold border border-sky-200">
@@ -627,14 +891,36 @@ export const VocabTab: React.FC<VocabTabProps> = ({
                           </span>
                           <span className="text-xs font-mono text-slate-400">{card.ipa}</span>
                         </div>
-                        <p className="text-sm font-bold text-emerald-700 mt-0.5">{card.meaningVi}</p>
+                        {isMeaningHidden ? (
+                          <button
+                            type="button"
+                            onClick={toggleReveal}
+                            className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#F5E7CA] hover:bg-[#EDD8B0] border border-dashed border-[#C7A97C] text-xs font-extrabold text-[#6E5340] cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-[#8A5A2B]" />
+                            Chạm để hiện nghĩa
+                          </button>
+                        ) : (
+                          <p
+                            onClick={hideMeanings ? toggleReveal : undefined}
+                            className={`text-sm font-bold text-emerald-700 mt-0.5 ${
+                              hideMeanings ? 'cursor-pointer' : ''
+                            }`}
+                          >
+                            {card.meaningVi}
+                          </p>
+                        )}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
                           onClick={() => tts.speak(card.word, `word-${card.id}`)}
-                          className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 hover:bg-sky-100 flex items-center justify-center cursor-pointer"
-                          title="Nghe phát âm"
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition-colors ${
+                            tts.speakingId === `word-${card.id}`
+                              ? 'bg-sky-500 text-white'
+                              : 'bg-sky-50 text-sky-600 hover:bg-sky-100'
+                          }`}
+                          title="Nghe phát âm từ"
                         >
                           <Volume2 className="w-4 h-4" />
                         </button>
@@ -649,9 +935,35 @@ export const VocabTab: React.FC<VocabTabProps> = ({
                       </div>
                     </div>
 
-                    <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100 space-y-0.5 text-xs">
-                      <p className="font-semibold text-slate-700">"{card.exampleEn}"</p>
-                      <p className="text-slate-500">{card.exampleVi}</p>
+                    <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100 space-y-1 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-semibold text-slate-700 leading-relaxed">
+                          "{card.exampleEn}"
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => tts.speak(card.exampleEn, `ex-${card.id}`, settings.ttsRate)}
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                            isSpeakingExample
+                              ? 'bg-emerald-500 text-white'
+                              : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/70'
+                          }`}
+                          title="Nghe đọc cả câu ví dụ"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      {isMeaningHidden ? (
+                        <button
+                          type="button"
+                          onClick={toggleReveal}
+                          className="text-[11px] font-bold text-[#8E735E] underline decoration-dashed cursor-pointer"
+                        >
+                          (Đã ẩn dịch câu ví dụ — chạm để xem)
+                        </button>
+                      ) : (
+                        <p className="text-slate-500">{card.exampleVi}</p>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between text-[11px] font-bold">
@@ -803,6 +1115,120 @@ export const VocabTab: React.FC<VocabTabProps> = ({
                     </p>
                   </div>
                 </div>
+              </div>
+
+              {/* Dual-Mode Pronunciation Practice Bar (Works on BOTH iOS & Android!) */}
+              <div className="duo-card p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#5C4033] flex items-center gap-1.5">
+                    <Mic className="w-3.5 h-3.5 text-[#739E53]" />
+                    Tập phát âm: <span className="text-[#4A3425]">"{currentCard.word}"</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => tts.speak(currentCard.word, `fc-slow-${currentCard.id}`, 0.72)}
+                    className="text-[11px] font-extrabold text-sky-700 bg-sky-50 hover:bg-sky-100 px-2 py-0.5 rounded-lg border border-sky-200 cursor-pointer"
+                  >
+                    🐢 Nghe chậm
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {/* Mode 1: Instant 0-token Web Speech API */}
+                  <button
+                    type="button"
+                    disabled={recorder.isRecording || pronCheckingAI}
+                    onClick={handleToggleQuickPron}
+                    className={`py-2.5 px-2.5 rounded-2xl border-2 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-45 ${
+                      stt.isListening
+                        ? 'bg-sky-500 border-sky-600 text-white animate-pulse'
+                        : 'bg-[#EEF6E4] border-[#B8D49D] text-[#3F6924] hover:bg-[#E2F0D3]'
+                    }`}
+                  >
+                    {stt.isListening ? (
+                      <>
+                        <Square className="w-3.5 h-3.5 fill-white" />
+                        <span>Dừng & Chấm</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-3.5 h-3.5" />
+                        <span>Đọc nhanh · 0đ</span>
+                      </>
+                    )}
+                  </button>
+
+                  {/* Mode 2: Gemini Audio Deep Check (works reliably on iOS Safari PWA & Android!) */}
+                  <button
+                    type="button"
+                    disabled={stt.isListening || pronCheckingAI}
+                    onClick={() => void handleToggleAIPron()}
+                    className={`py-2.5 px-2.5 rounded-2xl border-2 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-45 ${
+                      recorder.isRecording
+                        ? 'bg-rose-500 border-rose-600 text-white animate-pulse'
+                        : 'bg-[#FFF6E2] border-[#E0BE86] text-[#8A5416] hover:bg-[#FAEBCC]'
+                    }`}
+                  >
+                    {pronCheckingAI ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>AI đang nghe...</span>
+                      </>
+                    ) : recorder.isRecording ? (
+                      <>
+                        <Square className="w-3.5 h-3.5 fill-white" />
+                        <span>Gửi AI (0:{String(recorder.durationSec).padStart(2, '0')})</span>
+                      </>
+                    ) : (
+                      <>
+                        <AudioLines className="w-3.5 h-3.5" />
+                        <span>AI nghe kỹ ✨</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {stt.isListening && (
+                  <p className="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 rounded-xl px-2.5 py-1.5">
+                    🎙️ Đang nghe bạn đọc "{currentCard.word}"...{' '}
+                    {stt.transcript ? `("${stt.transcript}")` : 'Nói rõ rồi bấm Dừng & Chấm nhé!'}
+                  </p>
+                )}
+
+                {recorder.isRecording && (
+                  <p className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-2.5 py-1.5">
+                    🔴 Đang ghi âm giọng thật (hỗ trợ cả iPhone & Android) — đọc rõ từ rồi bấm Gửi AI!
+                  </p>
+                )}
+
+                {(pronError || stt.error || recorder.error) && (
+                  <p className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-2.5 py-1.5">
+                    {pronError || stt.error || recorder.error}
+                  </p>
+                )}
+
+                {pronResult && (
+                  <div
+                    className={`rounded-xl p-2.5 border-2 text-xs space-y-1 ${
+                      pronResult.passed
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-amber-50 border-amber-200 text-amber-950'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black">
+                        {pronResult.passed ? '🎉 Phát âm chuẩn!' : '🔁 Cần chỉnh nhẹ'} ({pronResult.score}/100)
+                      </span>
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white/80 text-slate-600">
+                        {pronResult.mode === 'ai' ? 'AI Audio' : 'Nhanh 0 token'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-semibold">
+                      Nghe được: <span className="font-extrabold">"{pronResult.heard}"</span>
+                    </p>
+                    <p className="text-[11px] font-medium leading-snug">{pronResult.tipVi}</p>
+                  </div>
+                )}
               </div>
 
               {/* SRS Rating Controls */}

@@ -312,6 +312,45 @@
   animation: mood-bob 2.2s ease-in-out infinite;
 }
 
+/* Dynamic Island Cat Pop-out Spring Animation */
+@keyframes cat-island-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scaleX(0.42) scaleY(0.65);
+  }
+  58% {
+    opacity: 1;
+    transform: translate(-50%, 3px) scaleX(1.03) scaleY(1.03);
+  }
+  80% {
+    transform: translate(-50%, -1px) scaleX(0.99) scaleY(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scaleX(1) scaleY(1);
+  }
+}
+
+.animate-cat-island-pop {
+  transform-origin: center top;
+  animation: cat-island-pop 0.44s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+}
+
+@keyframes drawer-slide-in {
+  0% {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-drawer-slide-in {
+  animation: drawer-slide-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Subtle warm custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

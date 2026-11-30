@@ -18,14 +18,26 @@ import { GRAMMAR_TOPICS } from '../../constants/grammar';
 import { CEFR_LEVELS, getLevelMeta } from '../../constants/learning';
 import { useTextToSpeech } from '../../hooks/useTextToSpeech';
 import { askGrammarCoach, generateGrammarQuiz } from '../../services/gemini';
-import type { CEFRLevel, GrammarQuestion, GrammarTopic, UserSettings } from '../../types';
+import type {
+  CatActivityEvent,
+  CatIslandPopup,
+  CEFRLevel,
+  GrammarQuestion,
+  GrammarTopic,
+  UserSettings,
+} from '../../types';
 import { Button3D } from '../common/Button3D';
+import { SimpleMarkdown } from '../common/SimpleMarkdown';
 
 interface GrammarTabProps {
   settings: UserSettings;
   completedIds: string[];
   onMarkCompleted: (topicId: string) => void;
   onAwardXP: (xp: number, message: string, celebrate?: boolean) => void;
+  onCatActivity?: (
+    event: CatActivityEvent,
+    options?: { extra?: string; badge?: string; accent?: CatIslandPopup['accent'] },
+  ) => void;
   onOpenSettings: () => void;
 }
 
@@ -34,6 +46,7 @@ export const GrammarTab: React.FC<GrammarTabProps> = ({
   completedIds,
   onMarkCompleted,
   onAwardXP,
+  onCatActivity,
   onOpenSettings,
 }) => {
   const [filterLevel, setFilterLevel] = useState<CEFRLevel | 'ALL'>(settings.level);
@@ -46,6 +59,7 @@ export const GrammarTab: React.FC<GrammarTabProps> = ({
   const [quizSelected, setQuizSelected] = useState<number | null>(null);
   const [quizChecked, setQuizChecked] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
+  const [quizStreak, setQuizStreak] = useState(0);
   const [quizDone, setQuizDone] = useState(false);
 
   // Quick Ask AI State
@@ -70,6 +84,7 @@ export const GrammarTab: React.FC<GrammarTabProps> = ({
     setQuizQuestions([]);
     setQuizDone(false);
     setQuizScore(0);
+    setQuizStreak(0);
     setQuizIndex(0);
     setQuizSelected(null);
     setQuizChecked(false);
@@ -88,6 +103,7 @@ export const GrammarTab: React.FC<GrammarTabProps> = ({
     setQuizLoading(true);
     setQuizDone(false);
     setQuizScore(0);
+    setQuizStreak(0);
     setQuizIndex(0);
     setQuizSelected(null);
     setQuizChecked(false);
@@ -115,6 +131,17 @@ export const GrammarTab: React.FC<GrammarTabProps> = ({
       setQuizChecked(true);
       if (quizSelected === q.correctIndex) {
         setQuizScore((s) => s + 1);
+        const nextStreak = quizStreak + 1;
+        setQuizStreak(nextStreak);
+        if (nextStreak > 0 && nextStreak % 3 === 0) {
+          onCatActivity?.('quizCombo', {
+            extra: String(nextStreak),
+            badge: `Combo x${nextStreak} 🔥`,
+          });
+        }
+      } else {
+        setQuizStreak(0);
+        onCatActivity?.('quizWrong', { badge: 'Sai mất rồi!' });
       }
       return;
     }
@@ -127,7 +154,12 @@ export const GrammarTab: React.FC<GrammarTabProps> = ({
       setQuizDone(true);
       onMarkCompleted(selectedTopic.id);
       const xpEarned = Math.max(15, quizScore * 4 + 5);
-      onAwardXP(xpEarned, `Luyện ngữ pháp ${selectedTopic.titleEn} (${quizScore}/5)`, true);
+      onAwardXP(xpEarned, `Luyện ngữ pháp ${selectedTopic.titleEn} (${quizScore}/${quizQuestions.length})`, true);
+      const passedWell = quizScore >= Math.ceil(quizQuestions.length * 0.6);
+      onCatActivity?.(passedWell ? 'quizFinishHigh' : 'quizFinishLow', {
+        extra: `${quizScore}/${quizQuestions.length}`,
+        badge: `Xong ${quizScore}/${quizQuestions.length}`,
+      });
     }
   };
 
@@ -589,8 +621,8 @@ export const GrammarTab: React.FC<GrammarTabProps> = ({
           </button>
         </div>
         {askAnswer && (
-          <div className="p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-200 text-xs text-slate-800 font-medium leading-relaxed whitespace-pre-line">
-            {askAnswer}
+          <div className="p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-200 text-xs text-slate-800 font-medium">
+            <SimpleMarkdown text={askAnswer} />
           </div>
         )}
       </form>

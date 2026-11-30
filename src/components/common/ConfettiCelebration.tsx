@@ -4,15 +4,26 @@ import type { CelebrationToast } from '../../types';
 
 interface ConfettiCelebrationProps {
   toast: CelebrationToast | null;
+  offsetForIsland?: boolean;
 }
 
-export const ConfettiCelebration: React.FC<ConfettiCelebrationProps> = ({ toast }) => {
+export const ConfettiCelebration: React.FC<ConfettiCelebrationProps> = ({
+  toast,
+  offsetForIsland = false,
+}) => {
   if (!toast) return null;
 
   return (
     <div
       key={toast.id}
-      className="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none animate-float-up w-max max-w-[calc(100vw-2rem)]"
+      style={
+        offsetForIsland
+          ? { top: 'calc(max(env(safe-area-inset-top, 0px), 8px) + 108px)' }
+          : undefined
+      }
+      className={`fixed left-1/2 -translate-x-1/2 z-50 pointer-events-none animate-float-up w-max max-w-[calc(100vw-2rem)] transition-all ${
+        offsetForIsland ? '' : 'top-20'
+      }`}
     >
       <div className="flex items-center gap-1.5 bg-[#F8CE6B] text-[#4A3425] font-black text-xs sm:text-sm px-3.5 py-2 rounded-full shadow-lg border-2 border-[#C89336]">
         {toast.xp > 0 && (

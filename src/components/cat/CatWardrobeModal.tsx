@@ -40,7 +40,7 @@ interface CatWardrobeModalProps {
 
 type WardrobeTab = 'hats' | 'breeds' | 'personality';
 
-const NAME_PRESETS = ['Mèo Súp', 'Hoàng Thượng', 'Mèo Béo', 'Quýt Ngáo', 'Cơm Cháy'];
+const NAME_PRESETS = ['Mèo Ngáo', 'Hoàng Thượng', 'Mèo Béo', 'Quýt Ngáo', 'Cơm Cháy'];
 
 export const CatWardrobeModal: React.FC<CatWardrobeModalProps> = ({
   isOpen,

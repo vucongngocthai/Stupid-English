@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { DEFAULT_CAT_NAME } from '../constants/catCamp';
+import { pickActivityQuip } from '../constants/catDialogue';
 import { STARTER_VOCAB } from '../constants/learning';
 import { enrichVocabulary } from '../services/gemini';
 import type {
+  CatActivityEvent,
   CatBreedId,
   CatCampState,
   CatHatId,
+  CatIslandPopup,
+  CatMood,
   CelebrationToast,
   DailyActivityLog,
   ExtractedVocabItem,
@@ -53,6 +57,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   onboardingDone: false,
   catName: DEFAULT_CAT_NAME,
   catSassLevel: 'sassy',
+  catIslandEnabled: true,
 };
 
 const DEFAULT_STATS: UserStats = {
@@ -97,8 +102,12 @@ export function useAppState() {
     const merged: UserSettings = {
       ...DEFAULT_SETTINGS,
       ...rawSettings,
-      catName: rawSettings.catName === undefined ? DEFAULT_CAT_NAME : rawSettings.catName,
+      catName:
+        rawSettings.catName === undefined || rawSettings.catName === 'Mèo Súp'
+          ? DEFAULT_CAT_NAME
+          : rawSettings.catName,
       catSassLevel: rawSettings.catSassLevel ?? 'sassy',
+      catIslandEnabled: rawSettings.catIslandEnabled ?? true,
     };
     if (RETIRED_MODELS.has(merged.model)) {
       return { ...merged, model: DEFAULT_SETTINGS.model };
@@ -118,6 +127,9 @@ export function useAppState() {
   );
   const [rawCamp, setRawCamp] = useLocalStorage<CatCampState>('lingospark_catcamp_v1', DEFAULT_CAMP);
   const [toast, setToast] = useState<CelebrationToast | null>(null);
+  const [catIsland, setCatIsland] = useState<CatIslandPopup | null>(null);
+  const catIslandTimerRef = useRef<number | null>(null);
+  const catIslandCounterRef = useRef(0);
 
   const todayKey = getLocalDateKey();
   const yesterdayKey = getOffsetDateKey(-1);
@@ -191,6 +203,73 @@ export function useAppState() {
       setToast((current) => (current?.id === id ? null : current));
     }, 2400);
   }, []);
+
+  const dismissCatIsland = useCallback(() => {
+    if (catIslandTimerRef.current !== null) {
+      window.clearTimeout(catIslandTimerRef.current);
+      catIslandTimerRef.current = null;
+    }
+    setCatIsland(null);
+  }, []);
+
+  const showCatIslandMessage = useCallback(
+    (payload: {
+      mood: CatMood;
+      text: string;
+      badge?: string;
+      accent?: CatIslandPopup['accent'];
+      durationMs?: number;
+    }) => {
+      if (settings.catIslandEnabled === false) return;
+      if (catIslandTimerRef.current !== null) {
+        window.clearTimeout(catIslandTimerRef.current);
+      }
+      const id = Date.now() + ++catIslandCounterRef.current;
+      setCatIsland({
+        id,
+        mood: payload.mood,
+        text: payload.text,
+        badge: payload.badge,
+        accent: payload.accent ?? 'warm',
+      });
+      catIslandTimerRef.current = window.setTimeout(() => {
+        setCatIsland((current) => (current?.id === id ? null : current));
+        catIslandTimerRef.current = null;
+      }, payload.durationMs ?? 3400);
+    },
+    [settings.catIslandEnabled],
+  );
+
+  const triggerCatActivity = useCallback(
+    (
+      event: CatActivityEvent,
+      options?: { extra?: string; badge?: string; accent?: CatIslandPopup['accent'] },
+    ) => {
+      if (settings.catIslandEnabled === false) return;
+      catIslandCounterRef.current += 1;
+      const quip = pickActivityQuip(
+        event,
+        settings.catName,
+        settings.catSassLevel,
+        options?.extra ?? '',
+        Date.now() + catIslandCounterRef.current * 17,
+      );
+      const defaultAccent: CatIslandPopup['accent'] =
+        event === 'quizWrong' || event === 'quizFinishLow' || event === 'pronunciationFail'
+          ? 'rose'
+          : event === 'flashcardHard'
+            ? 'amber'
+            : 'emerald';
+
+      showCatIslandMessage({
+        mood: quip.mood,
+        text: quip.text,
+        badge: options?.badge,
+        accent: options?.accent ?? defaultAccent,
+      });
+    },
+    [settings.catIslandEnabled, settings.catName, settings.catSassLevel, showCatIslandMessage],
+  );
 
   const updateSettings = useCallback(
     (patch: Partial<UserSettings>) => {
@@ -634,5 +713,9 @@ export function useAppState() {
     markGrammarCompleted,
     resetProgress,
     toast,
+    catIsland,
+    dismissCatIsland,
+    showCatIslandMessage,
+    triggerCatActivity,
   };
 }

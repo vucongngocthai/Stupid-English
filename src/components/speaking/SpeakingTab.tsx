@@ -27,6 +27,9 @@ import {
 import type {
   CatBreedId,
   CatHatId,
+  CatIslandPopup,
+  CatMood,
+  MispronouncedWord,
   SpeakingMessage,
   SpeakingScenario,
   UserSettings,
@@ -48,8 +51,98 @@ interface SpeakingTabProps {
     source: VocabCard['source'],
     context?: string,
   ) => Promise<{ ok: boolean; alreadyExists?: boolean; error?: string }>;
+  onQuickLookup?: (word: string, contextSentence?: string) => void;
+  onCatRoast?: (payload: {
+    mood: CatMood;
+    text: string;
+    badge?: string;
+    accent?: CatIslandPopup['accent'];
+    durationMs?: number;
+  }) => void;
   onAwardXP: (xp: number, message: string, celebrate?: boolean) => void;
   onOpenSettings: () => void;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function renderInteractiveRewrite(
+  text: string,
+  suggestedWords: string[] | undefined,
+  onPickPhrase: (phrase: string) => void,
+): React.ReactNode {
+  const validPhrases = (suggestedWords ?? [])
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 2)
+    .sort((a, b) => b.length - a.length);
+
+  if (validPhrases.length === 0) return text;
+
+  const pattern = new RegExp(`(${validPhrases.map(escapeRegExp).join('|')})`, 'gi');
+  const parts = text.split(pattern);
+
+  return parts.map((part, i) => {
+    const matched = validPhrases.find((p) => p.toLowerCase() === part.toLowerCase());
+    if (!matched) return <React.Fragment key={i}>{part}</React.Fragment>;
+    return (
+      <button
+        key={i}
+        type="button"
+        onClick={() => onPickPhrase(matched)}
+        title="Chạm để tra nghĩa & lưu vào Kho từ vựng"
+        className="inline font-extrabold text-sky-700 underline decoration-sky-400 decoration-2 underline-offset-2 hover:bg-sky-100/80 rounded px-0.5 transition-colors cursor-pointer"
+      >
+        {part}
+      </button>
+    );
+  });
+}
+
+function renderPronunciationTranscript(
+  text: string,
+  mispronounced: MispronouncedWord[] | undefined,
+  onTapWord: (mw: MispronouncedWord) => void,
+): React.ReactNode {
+  if (!mispronounced || mispronounced.length === 0) {
+    return <span className="text-emerald-50">{text}</span>;
+  }
+
+  const map = new Map<string, MispronouncedWord>();
+  for (const mw of mispronounced) {
+    const key = mw.word.toLowerCase().replace(/[^a-z0-9'-]/g, '');
+    if (key) map.set(key, mw);
+  }
+
+  const tokens = text.split(/(\s+)/);
+  return tokens.map((token, idx) => {
+    if (/^\s+$/.test(token)) return <React.Fragment key={idx}>{token}</React.Fragment>;
+    const clean = token.toLowerCase().replace(/[^a-z0-9'-]/g, '');
+    const hit = clean ? map.get(clean) : undefined;
+    if (!hit) {
+      return (
+        <span key={idx} className="text-emerald-50">
+          {token}
+        </span>
+      );
+    }
+    const isError = hit.severity === 'error';
+    return (
+      <button
+        key={idx}
+        type="button"
+        onClick={() => onTapWord(hit)}
+        title={`${hit.ipa} — ${hit.tipVi}`}
+        className={`inline font-black rounded px-1 py-0.5 underline decoration-2 underline-offset-2 cursor-pointer transition-opacity hover:opacity-90 ${
+          isError
+            ? 'bg-rose-500/45 text-rose-50 decoration-rose-200'
+            : 'bg-amber-400/35 text-amber-50 decoration-amber-200'
+        }`}
+      >
+        {token}
+      </button>
+    );
+  });
 }
 
 const SCENARIO_COLORS: Record<SpeakingScenario['color'], string> = {
@@ -70,6 +163,8 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
   onClearInitialScenario,
   hasWord,
   onSaveWord,
+  onQuickLookup,
+  onCatRoast,
   onAwardXP,
   onOpenSettings,
 }) => {
@@ -80,6 +175,10 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shownTranslations, setShownTranslations] = useState<Record<string, boolean>>({});
+  const [selectedPronWord, setSelectedPronWord] = useState<{
+    msgId: string;
+    item: MispronouncedWord;
+  } | null>(null);
   const [latestHints, setLatestHints] = useState<string[]>([]);
   const [speechLang, setSpeechLang] = useState<SpeechLang>('en-US');
 
@@ -212,6 +311,22 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
       setMessages((prev) => [...prev, aiMsg]);
       setLatestHints(res.replyHints ?? []);
       onAwardXP(10, 'Luyện hội thoại AI');
+      if (res.catRoastVi) {
+        const mood: CatMood = res.isAlreadyNatural
+          ? 'happy'
+          : settings.catSassLevel === 'gentle'
+            ? 'smug'
+            : settings.catSassLevel === 'savage'
+              ? 'scream'
+              : 'sideeye';
+        onCatRoast?.({
+          mood,
+          text: res.catRoastVi,
+          badge: res.isAlreadyNatural ? 'Nói tự nhiên ✨' : 'Góp ý Speaking',
+          accent: res.isAlreadyNatural ? 'emerald' : 'warm',
+          durationMs: 4200,
+        });
+      }
       if (settings.autoPlayTTS) {
         tts.speak(aiMsg.text, aiMsg.id);
       }
@@ -277,6 +392,23 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
       setLatestHints(res.replyHints ?? []);
       const isGreatScore = res.pronunciation.score >= 80;
       onAwardXP(isGreatScore ? 20 : 15, `Chấm phát âm ${res.pronunciation.score}/100`, isGreatScore);
+      if (res.catRoastVi) {
+        const mood: CatMood =
+          res.pronunciation.score >= 82
+            ? 'happy'
+            : res.pronunciation.score >= 65
+              ? 'smug'
+              : settings.catSassLevel === 'savage'
+                ? 'scream'
+                : 'sideeye';
+        onCatRoast?.({
+          mood,
+          text: res.catRoastVi,
+          badge: `Phát âm ${res.pronunciation.score}/100`,
+          accent: isGreatScore ? 'emerald' : res.pronunciation.score >= 60 ? 'amber' : 'rose',
+          durationMs: 4500,
+        });
+      }
       if (settings.autoPlayTTS) {
         tts.speak(aiMsg.text, aiMsg.id);
       }
@@ -476,12 +608,79 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
                 }`}
               >
                 {msg.isAudioTurn && (
-                  <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide bg-white/20 px-2 py-0.5 rounded-full mb-1.5">
-                    <AudioLines className="w-3 h-3" />
-                    Ghi âm giọng nói
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide bg-white/20 px-2 py-0.5 rounded-full">
+                      <AudioLines className="w-3 h-3" />
+                      Ghi âm giọng nói
+                    </div>
+                    {msg.pronunciation && msg.pronunciation.mispronouncedWords.length > 0 && (
+                      <span className="text-[10px] font-bold text-white/85">
+                        Chạm từ vàng/đỏ để sửa
+                      </span>
+                    )}
                   </div>
                 )}
-                <p className="font-semibold">{msg.text}</p>
+                <p className="font-semibold">
+                  {!isAI && msg.isAudioTurn && msg.pronunciation
+                    ? renderPronunciationTranscript(
+                        msg.text,
+                        msg.pronunciation.mispronouncedWords,
+                        (mw) => {
+                          setSelectedPronWord({ msgId: msg.id, item: mw });
+                          tts.speak(mw.word, `tap-mw-${msg.id}-${mw.word}`, 0.82);
+                        },
+                      )
+                    : isAI && msg.suggestedWords?.length
+                      ? renderInteractiveRewrite(msg.text, msg.suggestedWords, (phrase) =>
+                          onQuickLookup?.(phrase, msg.text),
+                        )
+                      : msg.text}
+                </p>
+
+                {/* Inline Popover when tapping a highlighted Amber/Red word in transcript */}
+                {!isAI && selectedPronWord?.msgId === msg.id && (
+                  <div className="mt-2 p-2.5 rounded-2xl bg-white text-slate-800 shadow-sm flex items-start justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            selectedPronWord.item.severity === 'error'
+                              ? 'bg-rose-500'
+                              : 'bg-amber-400'
+                          }`}
+                        />
+                        <span className="font-black text-slate-900">
+                          {selectedPronWord.item.word}
+                        </span>
+                        <span className="font-mono text-[11px] text-sky-600">
+                          {selectedPronWord.item.ipa}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 font-medium mt-0.5 leading-snug">
+                        {selectedPronWord.item.tipVi}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          tts.speak(selectedPronWord.item.word, `pop-mw-${msg.id}`, 0.8)
+                        }
+                        className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center cursor-pointer"
+                        title="Nghe lại từ chuẩn"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPronWord(null)}
+                        className="w-6 h-6 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Translation toggle for AI */}
                 {isAI && shownTranslations[msg.id] && msg.translationVi && (
@@ -558,35 +757,87 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
                     </div>
                   </div>
 
+                  {/* 4 Compact CEFR Skill Badges (when provided by AI) */}
+                  {(msg.pronunciation.grammarLevel ||
+                    msg.pronunciation.vocabLevel ||
+                    msg.pronunciation.coherenceLevel ||
+                    msg.pronunciation.pronunciationLevel) && (
+                    <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+                      {[
+                        { label: 'Ngữ pháp', lvl: msg.pronunciation.grammarLevel },
+                        { label: 'Từ vựng', lvl: msg.pronunciation.vocabLevel },
+                        { label: 'Mạch lạc', lvl: msg.pronunciation.coherenceLevel },
+                        { label: 'Phát âm', lvl: msg.pronunciation.pronunciationLevel },
+                      ].map(
+                        (item) =>
+                          item.lvl && (
+                            <div
+                              key={item.label}
+                              className="bg-white/90 border border-emerald-200/80 rounded-xl py-1.5 px-1 text-center"
+                            >
+                              <p className="text-[9.5px] font-bold text-slate-500 truncate">
+                                {item.label}
+                              </p>
+                              <p className="text-xs font-black text-emerald-700 leading-tight mt-0.5">
+                                {item.lvl}
+                              </p>
+                            </div>
+                          ),
+                      )}
+                    </div>
+                  )}
+
                   <p className="text-slate-700 font-medium leading-relaxed">
                     {msg.pronunciation.commentVi}
                   </p>
 
                   {msg.pronunciation.mispronouncedWords?.length > 0 && (
                     <div className="space-y-1.5 pt-1 border-t border-emerald-200/70">
-                      <p className="text-[11px] font-extrabold text-emerald-800">
-                        Từ cần chú ý phát âm rõ hơn:
+                      <p className="text-[11px] font-extrabold text-emerald-800 flex items-center gap-2 flex-wrap">
+                        <span>Từ cần chú ý:</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700">
+                          <span className="w-2 h-2 rounded-full bg-amber-400" /> Hơi mờ
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700">
+                          <span className="w-2 h-2 rounded-full bg-rose-500" /> Đọc sai
+                        </span>
                       </p>
-                      {msg.pronunciation.mispronouncedWords.map((mw, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-start justify-between gap-2 bg-white/90 rounded-xl p-2 border border-emerald-100"
-                        >
-                          <div>
-                            <span className="font-extrabold text-slate-800">{mw.word}</span>{' '}
-                            <span className="text-sky-600 font-mono text-[11px]">{mw.ipa}</span>
-                            <p className="text-[11px] text-slate-600 mt-0.5">{mw.tipVi}</p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => tts.speak(mw.word, `mw-${msg.id}-${idx}`, 0.85)}
-                            className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 cursor-pointer hover:bg-sky-100"
-                            title="Nghe phát âm chuẩn"
+                      {msg.pronunciation.mispronouncedWords.map((mw, idx) => {
+                        const isErr = mw.severity === 'error';
+                        return (
+                          <div
+                            key={idx}
+                            className={`flex items-start justify-between gap-2 bg-white/90 rounded-xl p-2 border ${
+                              isErr ? 'border-rose-200' : 'border-amber-200'
+                            }`}
                           >
-                            <Volume2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
+                            <div>
+                              <span
+                                className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle ${
+                                  isErr ? 'bg-rose-500' : 'bg-amber-400'
+                                }`}
+                              />
+                              <span
+                                className={`font-extrabold ${
+                                  isErr ? 'text-rose-700' : 'text-amber-800'
+                                }`}
+                              >
+                                {mw.word}
+                              </span>{' '}
+                              <span className="text-sky-600 font-mono text-[11px]">{mw.ipa}</span>
+                              <p className="text-[11px] text-slate-600 mt-0.5">{mw.tipVi}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => tts.speak(mw.word, `mw-${msg.id}-${idx}`, 0.85)}
+                              className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 cursor-pointer hover:bg-sky-100"
+                              title="Nghe phát âm chuẩn"
+                            >
+                              <Volume2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -625,7 +876,18 @@ export const SpeakingTab: React.FC<SpeakingTabProps> = ({
                       <Volume2 className="w-3 h-3" /> Nghe mẫu
                     </button>
                   </div>
-                  <p className="font-bold text-slate-800 text-[13px]">"{msg.naturalRewrite}"</p>
+                  <p className="font-bold text-slate-800 text-[13px] leading-relaxed">
+                    "
+                    {renderInteractiveRewrite(msg.naturalRewrite, msg.suggestedWords, (phrase) =>
+                      onQuickLookup?.(phrase, msg.naturalRewrite),
+                    )}
+                    "
+                  </p>
+                  {msg.suggestedWords && msg.suggestedWords.length > 0 && (
+                    <p className="text-[10.5px] font-bold text-sky-600">
+                      💡 Chạm chữ gạch chân xanh để xem nghĩa & lưu nhanh vào Kho từ!
+                    </p>
+                  )}
                   {msg.explanationVi && (
                     <p className="text-slate-600 font-medium leading-relaxed">{msg.explanationVi}</p>
                   )}

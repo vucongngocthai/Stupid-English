@@ -1,4 +1,4 @@
-import type { CatMood, CatSassLevel } from '../types';
+import type { CatActivityEvent, CatMood, CatSassLevel } from '../types';
 
 export interface CatContextInput {
   catName: string;
@@ -166,7 +166,7 @@ export const MOOD_DIRECT_QUIPS: Record<CatMood, string> = {
 function interpolate(template: string, ctx: CatContextInput): string {
   const xpLeft = Math.max(0, ctx.dailyGoalXP - ctx.todayXP);
   return template
-    .replace(/\{catName\}/g, ctx.catName || 'Mèo Súp')
+    .replace(/\{catName\}/g, ctx.catName || 'Mèo Ngáo')
     .replace(/\{due\}/g, String(ctx.dueVocabCount))
     .replace(/\{streak\}/g, String(ctx.streak))
     .replace(/\{xpLeft\}/g, String(xpLeft));
@@ -209,5 +209,149 @@ export function pickPokeQuip(
   const list = bank.poked;
   const chosen = list[Math.abs(pokeIndex) % list.length];
   const text = interpolate(chosen.text, ctx).replace(/\{level\}/g, ctx.level ?? 'hiện tại');
+  return { text, mood: chosen.mood };
+}
+
+// 0-token Dynamic Island reaction bank for in-lesson roasts & cheers
+const ACTIVITY_BANK: Record<CatSassLevel, Record<CatActivityEvent, CatQuip[]>> = {
+  gentle: {
+    quizWrong: [
+      { text: 'Không sao đâu sen, sai câu này mới nhớ dai nè! 👍😿', mood: 'crying_thumb' },
+      { text: 'Suýt trúng rồi! Đọc giải thích xíu là hiểu liền nha sen~', mood: 'huh' },
+      { text: 'Bình tĩnh nha, {catName} vẫn tin sen làm được câu sau! 🍲', mood: 'happy' },
+    ],
+    quizCombo: [
+      { text: 'Đúng liên tiếp {extra} câu rồi, sen giỏi quá đi mất! ✨', mood: 'happy' },
+      { text: 'Phong độ đỉnh cao luôn, {catName} vỗ tay rào rào nè 🐾', mood: 'smug' },
+    ],
+    quizFinishHigh: [
+      { text: 'Hoàn thành xuất sắc ({extra})! Thưởng sen bát súp nóng nè 🍲✨', mood: 'happy' },
+      { text: 'Đỉnh quá sen ơi, {catName} tự hào muốn xỉu luôn! 👑', mood: 'smug' },
+    ],
+    quizFinishLow: [
+      { text: 'Xong bài rồi ({extra}), lần sau ôn lại xíu là lên điểm ngay 👍😿', mood: 'crying_thumb' },
+      { text: 'Quan trọng là sen đã hoàn thành tới cuối, giỏi rồi nè! 🌿', mood: 'happy' },
+    ],
+    flashcardHard: [
+      { text: 'Từ "{extra}" hơi khó nhớ ha, lát nữa mình gặp lại nó nha 👍😿', mood: 'crying_thumb' },
+      { text: 'Không sao, lặp lại vài lần là não sen thuộc làu à!', mood: 'huh' },
+    ],
+    flashcardGood: [
+      { text: 'Nhớ ổn từ "{extra}" rồi đó sen, tiến bộ ghê! ✨', mood: 'happy' },
+    ],
+    flashcardEasy: [
+      { text: 'Thuộc làu "{extra}" luôn! Sen siêu quá đi 🐾✨', mood: 'happy' },
+      { text: 'Quá dễ với sen luôn ha, {catName} nể ghê 😼', mood: 'smug' },
+    ],
+    pronunciationPass: [
+      { text: 'Phát âm "{extra}" chuẩn quá trời, nghe êm tai ghê! ✨', mood: 'happy' },
+      { text: 'Đọc rõ ràng xịn sò luôn, tiếp tục phát huy nha sen! 🎙️', mood: 'smug' },
+    ],
+    pronunciationFail: [
+      { text: 'Gần chuẩn từ "{extra}" rồi! Nghe loa mẫu rồi thử lại 1 nhịp nha 👍😿', mood: 'crying_thumb' },
+      { text: 'Hơi lệch nhẹ xíu thôi, đọc chậm rõ âm cuối là chuẩn liền!', mood: 'huh' },
+    ],
+  },
+
+  sassy: {
+    quizWrong: [
+      { text: 'Ủa khoan... bấm lụi đúng không sen? Nhìn đáp án kìa 👀', mood: 'sideeye' },
+      { text: 'Sai rồi... nhưng không sao... trẫm quen rồi... 👍😿', mood: 'crying_thumb' },
+      { text: 'Huh?! Câu dễ vậy mà sen cũng chọn trượt được luôn á?!', mood: 'huh' },
+      { text: 'Á à, tay nhanh hơn não rồi nha sen 😑', mood: 'deadpan' },
+      { text: 'SAI RỒI SEN ƠI!! ĐỌC KỸ ĐỀ LẠI GIÙM TRẪM CÁI!! 💢', mood: 'scream' },
+    ],
+    quizCombo: [
+      { text: 'Huh?! Đúng liền {extra} câu thật luôn?! Hôm nay ăn gì mà tỉnh táo thế? 🔥', mood: 'huh' },
+      { text: 'Hehe chuỗi {extra} câu đúng, cũng ra gì đấy sen 😼', mood: 'smug' },
+      { text: 'Happy happy happy~ {extra} câu liên tiếp không trượt phát nào! ✨', mood: 'happy' },
+    ],
+    quizFinishHigh: [
+      { text: 'Ối giời ơi {extra}! Nay sen nhập hồn giáo sư tiếng Anh à?! 👑', mood: 'huh' },
+      { text: 'Chấm {extra} — đỡ ngáo hơn hôm qua hẳn 2 bậc luôn đó 😼', mood: 'smug' },
+      { text: 'Happy happy happy~ Đạt {extra}, xứng đáng tô súp full topping! 🍲', mood: 'happy' },
+    ],
+    quizFinishLow: [
+      { text: 'Kết quả {extra}... ổn mà... không sao đâu... 👍😿', mood: 'crying_thumb' },
+      { text: 'Điểm {extra} hơi mong manh nha sen, đọc lại phần giải thích đi 👀', mood: 'sideeye' },
+    ],
+    flashcardHard: [
+      { text: 'Huh?! Từ "{extra}" mới nhìn hôm qua mà nay lại quên sạch?!', mood: 'huh' },
+      { text: 'Não cá vàng reset từ "{extra}" rồi hả sen... ổn mà... 👍😿', mood: 'crying_thumb' },
+      { text: 'Lại quên "{extra}" nữa? Thôi để 10 phút sau trẫm hỏi lại 👀', mood: 'sideeye' },
+    ],
+    flashcardGood: [
+      { text: 'Hehe nhớ được "{extra}" rồi, đỡ mất mặt với trẫm nha 😼', mood: 'smug' },
+    ],
+    flashcardEasy: [
+      { text: 'Ủa "{extra}" dễ thiệt hay bấm đại cho lẹ đó sen? 👀', mood: 'sideeye' },
+      { text: 'Hehe thuộc làu "{extra}" luôn, mai gặp Tây nhớ xài nha! ✨', mood: 'happy' },
+    ],
+    pronunciationPass: [
+      { text: 'Ồ phát âm "{extra}" xịn nha, nghe như bản xứ luôn đó 😼✨', mood: 'smug' },
+      { text: 'Happy happy happy~ Đọc "{extra}" mượt không cấn chỗ nào! 🎙️', mood: 'happy' },
+    ],
+    pronunciationFail: [
+      { text: 'Huh?! Sen vừa đọc "{extra}" thành tiếng hành tinh nào vậy?!', mood: 'huh' },
+      { text: 'Phát âm "{extra}" hơi lạ nha... nghe lại loa rồi đọc lại đi sen 👀', mood: 'sideeye' },
+      { text: 'Gần giống "{extra}" rồi... chắc tầm 30%... thử lại nha 👍😿', mood: 'crying_thumb' },
+    ],
+  },
+
+  savage: {
+    quizWrong: [
+      { text: 'SAI BÉT!! CHỌN BẰNG TÂM LINH HẢ SEN ƠIIII?! 💢', mood: 'scream' },
+      { text: 'Hết cứu... đáp án rõ mồn một mà vẫn chọn lệch được 😑', mood: 'deadpan' },
+      { text: 'Ủa mắt để trang trí hay gì mà chọn câu đó vậy sen? 👀', mood: 'sideeye' },
+      { text: 'Không sao đâu... chỉ là mất hết niềm tin vào nhân loại thôi 👍😿', mood: 'crying_thumb' },
+    ],
+    quizCombo: [
+      { text: 'Huh?! Đúng liền {extra} câu?! Sen có đang lén tra Google không đấy?!', mood: 'huh' },
+      { text: 'Ghê nha, {extra} câu liên tiếp — đừng có gáy sớm câu sau toang đó 😼', mood: 'smug' },
+    ],
+    quizFinishHigh: [
+      { text: 'Trời sập à?! Làm tận {extra} luôn?! Thôi trẫm nể sen 1 ngày! 👑', mood: 'huh' },
+      { text: 'Được {extra} cũng tạm gọi là thoát kiếp ngáo rồi đấy 😼', mood: 'smug' },
+    ],
+    quizFinishLow: [
+      { text: 'ĐIỂM {extra}!! ĐỊNH BẮT TRẪM ĐỘI QUẦN THAY SEN HẢ?! 💢', mood: 'scream' },
+      { text: 'Điểm {extra}... thôi khỏi nói nhiều, làm lại 1 vòng cho tỉnh ngủ đi 😑', mood: 'deadpan' },
+    ],
+    flashcardHard: [
+      { text: 'QUÊN "{extra}" NỮA RỒI!! NÃO ĐỂ ĐỰNG TRÀ SỮA HẢ SEN?! 💢', mood: 'scream' },
+      { text: 'Học "{extra}" 8 lần vẫn quên... thôi ổn mà... kiếp sau nhớ 👍😿', mood: 'crying_thumb' },
+    ],
+    flashcardGood: [
+      { text: 'Nhớ sương sương "{extra}" cũng tạm, mai quên là tới công chuyện nha 😼', mood: 'smug' },
+    ],
+    flashcardEasy: [
+      { text: 'Chắc chắn thuộc "{extra}" chưa hay bấm "Quá dễ" cho oai? 👀', mood: 'sideeye' },
+      { text: 'Ghê đấy, "{extra}" nuốt trọn luôn! Tiếp tục đừng lười! ✨', mood: 'happy' },
+    ],
+    pronunciationPass: [
+      { text: 'Ồ đọc "{extra}" chuẩn bất ngờ luôn, không uổng công trẫm gắt! 😼', mood: 'smug' },
+      { text: 'Huh?! Phát âm "{extra}" mượt như Tây vậy?! Đúng người không đó?! ✨', mood: 'huh' },
+    ],
+    pronunciationFail: [
+      { text: 'ĐỌC "{extra}" MÀ NGHE NHƯ ĐANG NIỆM CHÚ VẬY SEN ƠI!! 💢', mood: 'scream' },
+      { text: 'Tây nghe sen đọc "{extra}" xong chắc cũng phải đứng hình 5 giây 👀', mood: 'sideeye' },
+      { text: 'Hết cứu âm cuối của "{extra}" rồi... bấm loa nghe kỹ rồi đọc lại đi 😑', mood: 'deadpan' },
+    ],
+  },
+};
+
+export function pickActivityQuip(
+  event: CatActivityEvent,
+  catName: string | undefined,
+  sassLevel: CatSassLevel | undefined,
+  extra = '',
+  seed = Date.now(),
+): CatQuip {
+  const bank = ACTIVITY_BANK[sassLevel ?? 'sassy'] ?? ACTIVITY_BANK.sassy;
+  const list = bank[event];
+  const chosen = list[Math.abs(seed) % list.length];
+  const text = chosen.text
+    .replace(/\{catName\}/g, catName?.trim() || 'Mèo Ngáo')
+    .replace(/\{extra\}/g, extra);
   return { text, mood: chosen.mood };
 }

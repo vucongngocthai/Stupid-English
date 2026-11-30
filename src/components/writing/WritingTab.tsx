@@ -22,6 +22,8 @@ import { evaluateWriting, generateWritingPrompt } from '../../services/gemini';
 import type {
   CatBreedId,
   CatHatId,
+  CatIslandPopup,
+  CatMood,
   UserSettings,
   VocabCard,
   WritingEvaluation,
@@ -44,6 +46,13 @@ interface WritingTabProps {
     source: VocabCard['source'],
     context?: string,
   ) => Promise<{ ok: boolean; alreadyExists?: boolean; error?: string }>;
+  onCatRoast?: (payload: {
+    mood: CatMood;
+    text: string;
+    badge?: string;
+    accent?: CatIslandPopup['accent'];
+    durationMs?: number;
+  }) => void;
   onAwardXP: (xp: number, message: string, celebrate?: boolean) => void;
   onOpenSettings: () => void;
 }
@@ -57,6 +66,7 @@ export const WritingTab: React.FC<WritingTabProps> = ({
   onClearHistory,
   hasWord,
   onSaveWord,
+  onCatRoast,
   onAwardXP,
   onOpenSettings,
 }) => {
@@ -144,6 +154,23 @@ export const WritingTab: React.FC<WritingTabProps> = ({
       setResult(fullEval);
       onSaveEvaluation(fullEval);
       onAwardXP(25, 'Hoàn thành chấm bài viết!', true);
+      if (fullEval.catRoastVi) {
+        const mood: CatMood =
+          fullEval.numericScore >= 80
+            ? 'happy'
+            : fullEval.numericScore >= 60
+              ? 'smug'
+              : settings.catSassLevel === 'savage'
+                ? 'scream'
+                : 'crying_thumb';
+        onCatRoast?.({
+          mood,
+          text: fullEval.catRoastVi,
+          badge: fullEval.estimatedScore,
+          accent: fullEval.numericScore >= 80 ? 'emerald' : fullEval.numericScore >= 60 ? 'amber' : 'rose',
+          durationMs: 4600,
+        });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể chấm bài viết lúc này.');
     } finally {

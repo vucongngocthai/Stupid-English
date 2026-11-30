@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 function catRoastPromptRule(catName?: string, sassLevel: CatSassLevel = 'sassy'): string {
-  const name = catName?.trim() || 'Mèo Súp';
+  const name = catName?.trim() || 'Mèo Ngáo';
   if (sassLevel === 'gentle') {
     return `"catRoastVi": 1 short cute encouraging Vietnamese sentence (<=16 words) from a goofy soup-chef cat named "${name}" praising or gently cheering the learner.`;
   }
@@ -518,7 +518,8 @@ Critical transcription & coaching rules:
    - "intonationRating": one short Vietnamese label like "Tự nhiên", "Khá tốt", or "Cần lên xuống giọng thêm".
    - "fluencyRating": one short Vietnamese label like "Trôi chảy", "Khá mượt", or "Còn ngập ngừng".
    - "commentVi": concise, encouraging Vietnamese coaching on pronunciation, word stress, ending sounds (-s/-ed), and rhythm.
-   - "mispronouncedWords": up to 3 specific words from their speech that could sound clearer (with IPA and short Vietnamese tip). Empty array if great.
+   - "grammarLevel", "vocabLevel", "coherenceLevel", "pronunciationLevel": realistic CEFR tag ("A1"|"A2"|"B1"|"B2"|"C1"|"C2") for each of the 4 criteria based on this turn.
+   - "mispronouncedWords": up to 4 specific words from their userTranscript that could sound clearer (with exact word from userTranscript, IPA, short Vietnamese tip, and "severity": "warning" for slightly unclear/dropped ending or "error" for clearly mispronounced). Empty array if great.
 3. Continue the roleplay naturally in 1-3 sentences calibrated to ${level} ("aiReply") + Vietnamese translation ("aiReplyVi").
 4. Suggest a more natural phrasing for what they said ("naturalRewrite", "isAlreadyNatural", "explanationVi").
 5. Provide 2-3 useful "suggestedWords" and 2 short "replyHints".
@@ -555,6 +556,13 @@ Critical transcription & coaching rules:
                 intonationRating: { type: Type.STRING },
                 fluencyRating: { type: Type.STRING },
                 commentVi: { type: Type.STRING },
+                grammarLevel: { type: Type.STRING, enum: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] },
+                vocabLevel: { type: Type.STRING, enum: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] },
+                coherenceLevel: { type: Type.STRING, enum: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] },
+                pronunciationLevel: {
+                  type: Type.STRING,
+                  enum: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
+                },
                 mispronouncedWords: {
                   type: Type.ARRAY,
                   items: {
@@ -563,12 +571,23 @@ Critical transcription & coaching rules:
                       word: { type: Type.STRING },
                       ipa: { type: Type.STRING },
                       tipVi: { type: Type.STRING },
+                      severity: { type: Type.STRING, enum: ['warning', 'error'] },
                     },
-                    required: ['word', 'ipa', 'tipVi'],
+                    required: ['word', 'ipa', 'tipVi', 'severity'],
                   },
                 },
               },
-              required: ['score', 'intonationRating', 'fluencyRating', 'commentVi', 'mispronouncedWords'],
+              required: [
+                'score',
+                'intonationRating',
+                'fluencyRating',
+                'commentVi',
+                'grammarLevel',
+                'vocabLevel',
+                'coherenceLevel',
+                'pronunciationLevel',
+                'mispronouncedWords',
+              ],
             },
             aiReply: { type: Type.STRING },
             aiReplyVi: { type: Type.STRING },
@@ -977,7 +996,7 @@ Grammar Topic: ${topic.titleEn} (${topic.titleVi})
 Learner Level: ${level}
 Learner's question: "${question.trim()}"
 
-Answer in Vietnamese in 3–5 concise sentences with 1–2 clear English examples. Keep it direct, easy to understand, and practical (no fluff).`,
+Answer in Vietnamese in 3–5 concise sentences with 1–2 clear English examples. Use clean Markdown (**bold** for key phrases and "- " for bullet examples, never nest asterisks). Keep it direct, easy to understand, and practical (no fluff).`,
       {
         temperature: 0.5,
         maxOutputTokens: 450,
@@ -1076,6 +1095,74 @@ Tasks:
       ...parsed,
       items: parsed.items.slice(0, 8),
     };
+  } catch (err) {
+    throw new Error(parseGeminiError(err));
+  }
+}
+
+export interface WordPronunciationResult {
+  score: number; // 0-100
+  passed: boolean;
+  heard: string;
+  tipVi: string;
+}
+
+/**
+ * 14. Lightweight Single-Word / Short-Phrase Pronunciation Check (for 3D Flashcards — works on iOS & Android!)
+ */
+export async function evaluateWordPronunciation(
+  apiKey: string,
+  model: string,
+  targetWord: string,
+  targetIpa: string,
+  audioBase64: string,
+  mimeType: string,
+): Promise<WordPronunciationResult> {
+  try {
+    const ai = createClient(apiKey);
+    const response = await generateContentFast(
+      ai,
+      model,
+      [
+        {
+          role: 'user',
+          parts: [
+            {
+              inlineData: {
+                mimeType: mimeType || 'audio/webm',
+                data: audioBase64,
+              },
+            },
+            {
+              text: `A Vietnamese learner is practicing pronouncing the English word/phrase "${targetWord}" (IPA: ${targetIpa}).
+Listen carefully to the audio clip (stress, vowel quality, and ending consonants like -t, -d, -s, -k).
+Return concise JSON:
+- "score": 0 to 100
+- "passed": true if score >= 72 and clearly recognizable as "${targetWord}", else false
+- "heard": what English word/sound you actually heard (or "(Không nghe rõ)" if silent)
+- "tipVi": ONE short, practical Vietnamese tip (max 20 words) on stress or ending sound.`,
+            },
+          ],
+        },
+      ],
+      {
+        responseMimeType: 'application/json',
+        temperature: 0.2,
+        maxOutputTokens: 160,
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            score: { type: Type.INTEGER },
+            passed: { type: Type.BOOLEAN },
+            heard: { type: Type.STRING },
+            tipVi: { type: Type.STRING },
+          },
+          required: ['score', 'passed', 'heard', 'tipVi'],
+        },
+      },
+    );
+
+    return safeJsonParse<WordPronunciationResult>(response.text);
   } catch (err) {
     throw new Error(parseGeminiError(err));
   }

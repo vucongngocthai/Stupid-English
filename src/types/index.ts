@@ -63,6 +63,7 @@ export interface UserSettings {
   onboardingDone: boolean;
   catName?: string;
   catSassLevel?: CatSassLevel;
+  catIslandEnabled?: boolean;
 }
 
 export interface UserStats {
@@ -127,6 +128,7 @@ export interface MispronouncedWord {
   word: string;
   ipa: string;
   tipVi: string;
+  severity?: 'warning' | 'error';
 }
 
 export interface PronunciationFeedback {
@@ -135,6 +137,10 @@ export interface PronunciationFeedback {
   fluencyRating: string;
   commentVi: string;
   mispronouncedWords: MispronouncedWord[];
+  grammarLevel?: CEFRLevel;
+  vocabLevel?: CEFRLevel;
+  coherenceLevel?: CEFRLevel;
+  pronunciationLevel?: CEFRLevel;
 }
 
 export interface SpeakingMessage {
@@ -236,4 +242,23 @@ export interface CelebrationToast {
   xp: number;
   fish?: number;
   message: string;
+}
+
+export type CatActivityEvent =
+  | 'quizWrong'
+  | 'quizCombo'
+  | 'quizFinishHigh'
+  | 'quizFinishLow'
+  | 'flashcardHard'
+  | 'flashcardGood'
+  | 'flashcardEasy'
+  | 'pronunciationPass'
+  | 'pronunciationFail';
+
+export interface CatIslandPopup {
+  id: number;
+  mood: CatMood;
+  text: string;
+  badge?: string;
+  accent?: 'warm' | 'emerald' | 'rose' | 'amber';
 }

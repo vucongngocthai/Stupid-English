@@ -31,7 +31,7 @@ export interface DailyQuestDef {
   getProgress: (activity: DailyActivityLog, todayXP: number, dailyGoalXP: number) => number;
 }
 
-export const DEFAULT_CAT_NAME = 'Mèo Súp';
+export const DEFAULT_CAT_NAME = 'Mèo Ngáo';
 
 export const CAT_BREEDS: CatBreedMeta[] = [
   {

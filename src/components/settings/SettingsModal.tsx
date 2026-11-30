@@ -249,6 +249,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 })}
               </div>
             </div>
+
+            <div className="flex items-center justify-between gap-2 bg-[#FFFDF7] px-3 py-2.5 rounded-xl border border-[#E4CFA9]">
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-[#4A3425]">
+                  🐾 Mèo nhảy ra từ cục đa nhiệm
+                </p>
+                <p className="text-[11px] text-[#7E6351] font-medium">
+                  Cà khịa ngay ở mép trên khi trả lời sai, combo đúng & luyện thẻ
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateSettings({ catIslandEnabled: settings.catIslandEnabled === false })
+                }
+                aria-label="Bật tắt Mèo Dynamic Island"
+                className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
+                  settings.catIslandEnabled !== false ? 'bg-[#739E53]' : 'bg-[#D5C3A5]'
+                }`}
+              >
+                <div
+                  className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    settings.catIslandEnabled !== false ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
           </section>
 
           {/* Section 1: API Key & Model */}

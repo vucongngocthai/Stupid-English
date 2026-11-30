@@ -304,7 +304,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   maxLength={20}
                   value={catName}
                   onChange={(e) => setCatName(e.target.value)}
-                  placeholder="VD: Mèo Súp, Hoàng Thượng, Béo..."
+                  placeholder="VD: Mèo Ngáo, Hoàng Thượng, Béo..."
                   className="w-full px-3.5 py-2 rounded-xl border-2 border-[#DEC9A6] focus:border-[#739E53] focus:outline-none text-sm font-extrabold bg-[#FFFDF7] text-[#4A3425]"
                 />
               </div>
